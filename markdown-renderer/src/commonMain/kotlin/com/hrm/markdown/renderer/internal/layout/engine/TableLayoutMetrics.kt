@@ -49,6 +49,8 @@ internal fun LayoutEnvironment.computeTableColumnWidths(
                 onLinkClick = onLinkClick,
                 onFootnoteClick = onFootnoteClick,
                 latexMeasurer = latexMeasurer,
+                mathState = mathState,
+                layoutDirection = layoutDirection,
                 density = density,
                 textMeasurer = textMeasurer,
             ).flowInput

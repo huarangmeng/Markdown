@@ -11,6 +11,7 @@ internal data class InlinePlaceholderLayoutSpec(
     val alternateText: String,
     val widthPx: Float,
     val heightPx: Float,
+    val baselinePx: Float? = null,
 )
 
 internal sealed interface InlineFlowSegment {

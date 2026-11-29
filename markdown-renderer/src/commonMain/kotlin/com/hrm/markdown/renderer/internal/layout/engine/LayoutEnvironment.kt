@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.hrm.latex.renderer.measure.LatexMeasurerState
 import com.hrm.latex.renderer.model.LatexConfig
 import com.hrm.markdown.renderer.DiagramHostRegistry
+import com.hrm.markdown.renderer.MarkdownMathState
 import com.hrm.markdown.renderer.ResolvedMarkdownStyle
 import com.hrm.markdown.runtime.MarkdownDirectiveRegistry
 import com.hrm.markdown.renderer.internal.layout.inline.InlineLayoutEpoch
@@ -29,6 +30,7 @@ internal data class LayoutEnvironment(
     val inlineLayoutEpoch: InlineLayoutEpoch,
     val codeBlockHeaderHeightPx: Float = 0f,
     val tableToolbarHeightPx: Float = 0f,
+    val mathState: MarkdownMathState? = null,
 ) {
     val orderedListMarkerMetrics by lazy(LazyThreadSafetyMode.NONE) {
         measureOrderedListMarkerMetrics(markdownTheme.bodyStyle, density, textMeasurer)

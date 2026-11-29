@@ -1,6 +1,7 @@
 package com.hrm.markdown.renderer.internal.layout.inline
 
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.LayoutDirection
 import com.hrm.markdown.renderer.inline.InlineRenderResult
 
 internal class InlineRenderResultCache(
@@ -18,6 +19,8 @@ internal class InlineRenderResultCache(
         stableId: Long,
         contentRevision: Long,
         style: TextStyle,
+        mathWidthPx: Float = Float.POSITIVE_INFINITY,
+        mathLayoutDirection: LayoutDirection = LayoutDirection.Ltr,
         compute: () -> InlineRenderResult,
     ): InlineRenderResult {
         val key = InlineRenderResultCacheKey(
@@ -25,6 +28,8 @@ internal class InlineRenderResultCache(
             stableId = stableId,
             contentRevision = contentRevision,
             styleIdentity = StructuralIdentity.of(style),
+            mathWidthBits = mathWidthPx.toBits(),
+            mathLayoutDirection = mathLayoutDirection,
         )
         return cache.getOrPut(key, compute)
     }
@@ -42,6 +47,8 @@ internal class InlineRenderResultCache(
         val stableId: Long,
         val contentRevision: Long,
         val styleIdentity: StructuralIdentity,
+        val mathWidthBits: Int,
+        val mathLayoutDirection: LayoutDirection,
     )
 
     private companion object {

@@ -629,6 +629,7 @@ private fun layoutInlineBlock(
         theme = environment.markdownTheme,
         directiveRegistry = environment.directiveRegistry,
         latexMeasurer = environment.latexMeasurer,
+        mathState = environment.mathState,
         density = environment.density,
         textMeasurer = environment.textMeasurer,
         inlineLayoutRuntime = environment.inlineLayoutRuntime,

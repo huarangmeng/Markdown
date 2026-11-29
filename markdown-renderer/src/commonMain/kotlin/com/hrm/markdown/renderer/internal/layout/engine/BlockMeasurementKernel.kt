@@ -40,6 +40,9 @@ internal fun LayoutEnvironment.measureInlineBlock(
         onLinkClick = onLinkClick,
         onFootnoteClick = onFootnoteClick,
         latexMeasurer = latexMeasurer,
+        mathState = mathState,
+        layoutDirection = layoutDirection,
+        maxWidthPx = widthPx,
         density = density,
         textMeasurer = textMeasurer,
     )

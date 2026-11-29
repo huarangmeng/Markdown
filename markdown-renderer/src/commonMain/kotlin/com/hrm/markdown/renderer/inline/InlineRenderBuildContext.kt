@@ -7,6 +7,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import com.hrm.markdown.renderer.MarkdownMathState
 import com.hrm.markdown.renderer.internal.core.model.DirectiveInlineWidgetModel
 import com.hrm.markdown.renderer.internal.core.model.ImageWidgetModel
 import com.hrm.markdown.renderer.internal.core.model.InlineCodeWidgetModel
@@ -20,6 +22,9 @@ import com.hrm.markdown.renderer.internal.layout.inline.InlinePlaceholderLayoutS
 internal class InlineRenderBuildContext(
     val paintPayloads: MutableMap<InlinePlaceholderId, InlineWidgetPaintPayload> = linkedMapOf(),
     val flowSegments: MutableList<InlineFlowSegment>? = null,
+    val mathState: MarkdownMathState? = null,
+    val layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+    val maxWidthPx: Float = Float.POSITIVE_INFINITY,
 ) {
     private var sourceCursor: Int = 0
 
@@ -77,7 +82,7 @@ internal class InlineRenderBuildContext(
 
     // Layout advances without advancing annotated text or the source cursor.
     fun emitEndMarkerWidget(id: InlinePlaceholderId, widthPx: Float, heightPx: Float, content: @Composable () -> Unit) {
-        val payload = inlineWidgetPaintPayload("", widthPx, heightPx, content)
+        val payload = inlineWidgetPaintPayload("", widthPx, heightPx, content = content)
         paintPayloads[id] = payload
         flowSegments?.add(InlineFlowSegment.InlineRun(id, payload.placeholder, sourceCursor, sourceCursor))
     }

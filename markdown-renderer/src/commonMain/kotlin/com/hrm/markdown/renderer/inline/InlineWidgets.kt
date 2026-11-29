@@ -19,6 +19,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
 import com.hrm.latex.renderer.measure.LatexMeasurerState
 import com.hrm.markdown.renderer.ResolvedMarkdownStyle
+import com.hrm.markdown.renderer.LocalMarkdownLatexState
 import com.hrm.markdown.renderer.internal.core.model.InlineModel
 import com.hrm.markdown.renderer.internal.layout.inline.InlineLayoutRuntime
 import com.hrm.markdown.runtime.MarkdownDirectiveRegistry
@@ -35,6 +36,7 @@ internal fun SpoilerContent(
     density: Density,
     textMeasurer: TextMeasurer,
 ) {
+    val mathState = LocalMarkdownLatexState.current.math
     var revealed by remember(model.identity.stableId) { mutableStateOf(false) }
     val currentOnLinkClick = rememberUpdatedState(onLinkClick)
     val currentOnFootnoteClick = rememberUpdatedState(onFootnoteClick)
@@ -58,6 +60,7 @@ internal fun SpoilerContent(
         density = density,
         textMeasurer = textMeasurer,
         latexMeasurer = latexMeasurer,
+        mathState = mathState,
     )
     val content = inlineLayoutRuntime.renderResult(
         model = model,
@@ -68,6 +71,7 @@ internal fun SpoilerContent(
         onLinkClick = stableOnLinkClick,
         onFootnoteClick = stableOnFootnoteClick,
         latexMeasurer = latexMeasurer,
+        mathState = mathState,
         density = density,
         textMeasurer = textMeasurer,
     ).annotated

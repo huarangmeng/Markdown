@@ -43,12 +43,14 @@ internal data class InlineRenderResult(
     val paintPayloads: Map<InlinePlaceholderId, InlineWidgetPaintPayload>,
     val flowInput: InlineFlowInput,
     val inlineMathBuildRequests: Int,
+    val hasCustomMath: Boolean = false,
 )
 
 internal fun inlineWidgetPaintPayload(
     alternateText: String,
     widthPx: Float,
     heightPx: Float,
+    baselinePx: Float? = null,
     content: @Composable () -> Unit,
 ): InlineWidgetPaintPayload {
     return InlineWidgetPaintPayload(
@@ -57,6 +59,7 @@ internal fun inlineWidgetPaintPayload(
             alternateText = alternateText,
             widthPx = widthPx,
             heightPx = heightPx,
+            baselinePx = baselinePx,
         ),
         content = content,
     )

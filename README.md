@@ -143,6 +143,19 @@ Markdown(
 
 The default is `LatexConfig()` (20.sp, system light/dark, transparent background). Markdown colors do not override it.
 
+To use a host formula engine, pass `MarkdownComponents(math = renderer)`, where
+`MarkdownMathRenderer.prepare(MarkdownMathRequest)` synchronously returns `MarkdownMathContent`.
+The request contains the original expression, inline/display mode, complete `LatexConfig`,
+`Density` (including font scale), host text style, layout direction and available pixel width.
+Its `color`/`backgroundColor` are Markdown text colors, not a replacement for the separate LaTeX theme.
+Return the measured width/height and a composable that draws the same prepared result and applies
+its supplied modifier. An optional `baselinePx` is measured from the top; null retains inline centering.
+Markdown owns padding, centering, overflow scrolling and selection. Replace the renderer instance
+when font resources change; cache entries follow its identity and the request inputs. Returning null
+shows the original expression as text, without switching engines. The slot affects Compose only;
+copying and HTML export retain their original expression semantics. With `math = null`, the built-in
+KaTeX path and its configuration are unchanged.
+
 **We recommend keeping the bundled KaTeX fonts**: system fonts may have missing glyphs or layout differences.
 If you need to omit the font resources, exclude `latex-fonts-katex`. The default configuration safely falls back to system fonts without crashing when fonts are missing:
 

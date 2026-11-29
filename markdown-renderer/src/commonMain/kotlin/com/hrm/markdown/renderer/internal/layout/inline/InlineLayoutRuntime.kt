@@ -5,6 +5,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import com.hrm.latex.renderer.measure.LatexMeasurerState
+import androidx.compose.ui.unit.LayoutDirection
+import com.hrm.markdown.renderer.MarkdownMathState
 import com.hrm.markdown.renderer.MarkdownRenderOptions
 import com.hrm.markdown.renderer.ResolvedMarkdownStyle
 import com.hrm.markdown.renderer.inline.InlineRenderResult
@@ -41,6 +43,9 @@ internal class InlineLayoutRuntime {
         latexMeasurer: LatexMeasurerState,
         density: Density,
         textMeasurer: TextMeasurer,
+        mathState: MarkdownMathState? = null,
+        layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+        maxWidthPx: Float = Float.POSITIVE_INFINITY,
     ): InlineRenderResult {
         metrics.renderResultRequests++
         return renderResultCache.getOrPut(
@@ -48,6 +53,8 @@ internal class InlineLayoutRuntime {
             stableId = model.identity.stableId,
             contentRevision = model.identity.contentRevision,
             style = style,
+            mathWidthPx = if (mathState == null) Float.POSITIVE_INFINITY else maxWidthPx,
+            mathLayoutDirection = if (mathState == null) LayoutDirection.Ltr else layoutDirection,
         ) {
             metrics.renderResultComputations++
             val result = buildInlineRenderResultFromModel(
@@ -60,6 +67,9 @@ internal class InlineLayoutRuntime {
                 latexMeasurer = latexMeasurer,
                 density = density,
                 textMeasurer = textMeasurer,
+                mathState = mathState,
+                layoutDirection = layoutDirection,
+                maxWidthPx = maxWidthPx,
             )
             metrics.inlineMathBuildRequests += result.inlineMathBuildRequests
             result
@@ -83,6 +93,7 @@ internal class InlineLayoutRuntime {
             widthPx = widthPx,
             maxLines = maxLines,
             style = style,
+            mathInputIdentity = if (inlineResult.hasCustomMath) ReferentialIdentity.of(inlineResult) else null,
         ) {
             metrics.flowLayoutComputations++
             computeInlineFlowLayout(
@@ -139,6 +150,7 @@ internal fun inlineLayoutEpoch(
     density: Density,
     textMeasurer: TextMeasurer,
     latexMeasurer: LatexMeasurerState,
+    mathState: MarkdownMathState? = null,
 ): InlineLayoutEpoch = InlineLayoutEpoch(
     themeIdentity = StructuralIdentity.of(theme),
     directiveRegistryIdentity = ReferentialIdentity.of(directiveRegistry),
@@ -147,6 +159,7 @@ internal fun inlineLayoutEpoch(
     fontScaleBits = density.fontScale.toBits(),
     textMeasurerIdentity = ReferentialIdentity.of(textMeasurer),
     latexMeasurerIdentity = ReferentialIdentity.of(latexMeasurer),
+    mathStateIdentity = ReferentialIdentity.of(mathState),
     onLinkClickIdentity = ReferentialIdentity.of(onLinkClick),
     onFootnoteClickIdentity = ReferentialIdentity.of(onFootnoteClick),
 )

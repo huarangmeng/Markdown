@@ -30,6 +30,7 @@ import com.hrm.markdown.renderer.internal.selection.selectableBlock
 import com.hrm.markdown.renderer.LocalOnFootnoteClick
 import com.hrm.markdown.renderer.LocalOnLinkClick
 import com.hrm.markdown.renderer.ResolvedMarkdownStyle
+import com.hrm.markdown.renderer.MarkdownMathState
 import com.hrm.markdown.renderer.internal.compose.PaintInlineLayoutContent
 import com.hrm.markdown.renderer.internal.core.model.InlineModel
 import com.hrm.markdown.renderer.internal.layout.inline.InlineLayoutEpoch
@@ -54,6 +55,7 @@ internal fun InlineLayoutBlockText(
     val onFootnoteClick = LocalOnFootnoteClick.current
     val config = LocalMarkdownRenderOptions.current
     val latexMeasurer = LocalMarkdownLatexState.current.measurer
+    val mathState = LocalMarkdownLatexState.current.math
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val textMeasurer = rememberTextMeasurer()
@@ -65,11 +67,13 @@ internal fun InlineLayoutBlockText(
         onLinkClick = onLinkClick,
         onFootnoteClick = onFootnoteClick,
         latexMeasurer = latexMeasurer,
+        mathState = mathState,
         density = density,
         textMeasurer = textMeasurer,
     )
     val inlineResult = inlineLayoutRuntime.renderResult(
         model = model,
+        layoutDirection = layoutDirection,
         style = style,
         epoch = inlineLayoutEpoch,
         theme = theme,
@@ -77,6 +81,7 @@ internal fun InlineLayoutBlockText(
         onLinkClick = onLinkClick,
         onFootnoteClick = onFootnoteClick,
         latexMeasurer = latexMeasurer,
+        mathState = mathState,
         density = density,
         textMeasurer = textMeasurer,
     )
@@ -113,6 +118,7 @@ internal fun InlineLayoutBlockText(
                 onLinkClick = onLinkClick,
                 onFootnoteClick = onFootnoteClick,
                 latexMeasurer = latexMeasurer,
+                mathState = mathState,
                 density = density,
                 textMeasurer = textMeasurer,
                 maxLines = maxLines,
@@ -137,6 +143,7 @@ private fun InlineLayoutBlockMeasuredContent(
     onLinkClick: ((String) -> Unit)?,
     onFootnoteClick: ((String) -> Unit)?,
     latexMeasurer: LatexMeasurerState,
+    mathState: MarkdownMathState?,
     density: Density,
     textMeasurer: TextMeasurer,
     maxLines: Int,
@@ -149,6 +156,10 @@ private fun InlineLayoutBlockMeasuredContent(
 ) {
     BoxWithConstraints {
         val maxWidthPx = with(density) { maxWidth.toPx() }
+        val constrainedResult = if (mathState == null) inlineResult else inlineLayoutRuntime.renderResult(
+            model, style, inlineLayoutEpoch, theme, directiveRegistry, onLinkClick, onFootnoteClick,
+            latexMeasurer, density, textMeasurer, mathState, layoutDirection, maxWidthPx,
+        )
         val layoutBlock = remember(
             model,
             style,
@@ -161,7 +172,7 @@ private fun InlineLayoutBlockMeasuredContent(
             textMeasurer,
             maxWidthPx,
             maxLines,
-            inlineResult,
+            constrainedResult,
             inlineLayoutRuntime,
             inlineLayoutEpoch,
             layoutDirection,
@@ -174,7 +185,7 @@ private fun InlineLayoutBlockMeasuredContent(
                 top = 0f,
                 width = maxWidthPx,
                 theme = theme,
-                inlineResult = inlineResult,
+                inlineResult = constrainedResult,
                 density = density,
                 textMeasurer = textMeasurer,
                 inlineLayoutRuntime = inlineLayoutRuntime,

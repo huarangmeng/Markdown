@@ -6,12 +6,16 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.rememberTextMeasurer
+import com.hrm.markdown.renderer.MarkdownMathContent
 import com.hrm.latex.renderer.Latex
 import com.hrm.markdown.renderer.LocalMarkdownLatexState
 import com.hrm.markdown.renderer.LocalMarkdownStyle
@@ -27,10 +31,31 @@ import com.hrm.markdown.renderer.LocalMarkdownStyle
 internal fun MathBlockRenderer(
     latex: String,
     modifier: Modifier = Modifier,
+    prepared: MarkdownMathContent? = null,
 ) {
     val theme = LocalMarkdownStyle.current
     val trimmedLatex = latex.trim()
     val latexState = LocalMarkdownLatexState.current
+    if (latexState.math != null) {
+        val density = LocalDensity.current
+        val direction = LocalLayoutDirection.current
+        val textMeasurer = rememberTextMeasurer()
+        BoxWithConstraints(modifier.fillMaxWidth().padding(theme.layout.blockPadding)) {
+            val result = prepared ?: latexState.math.prepare(
+                latex, true, theme.bodyStyle, density, direction,
+                with(density) { maxWidth.toPx() }, textMeasurer,
+            )
+            val viewportWidth = maxWidth
+            Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                Box(Modifier.widthIn(min = viewportWidth), contentAlignment = Alignment.Center) {
+                    result.content(with(density) {
+                        Modifier.requiredSize(result.widthPx.toDp(), result.heightPx.toDp())
+                    })
+                }
+            }
+        }
+        return
+    }
 
     // 使用 LatexMeasurer 精确测量公式高度，避免容器产生多余空白
     val density = LocalDensity.current

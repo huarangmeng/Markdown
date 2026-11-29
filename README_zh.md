@@ -143,6 +143,17 @@ Markdown(
 
 默认使用 `LatexConfig()`（20.sp、跟随系统亮暗、透明背景）；Markdown 配色不会覆盖公式配置。
 
+宿主可通过 `MarkdownComponents(math = renderer)` 接入公式引擎。
+`MarkdownMathRenderer.prepare(MarkdownMathRequest)` 同步返回 `MarkdownMathContent`，
+请求包含原始表达式、行内/块级模式、完整 `LatexConfig`、含字体缩放的 `Density`、
+正文样式、布局方向和可用像素宽度。`color`/`backgroundColor` 来自 Markdown 文本配色，
+不代替独立的 LaTeX 主题。返回值包含测量宽高及绘制同一已准备结果的 Composable；
+内容须应用传入的 Modifier。可选 `baselinePx` 表示从顶部到基线的像素距离，null 保留行内居中。
+Markdown 负责内边距、居中、超宽滚动与选择。字体资源变化时替换 renderer 实例，
+缓存按实例身份及请求输入更新。返回 null 时显示原表达式文本，不切换其他引擎。
+插槽仅影响 Compose；复制与 HTML 导出保留原表达式语义。`math = null` 时，
+原有 KaTeX 路径与配置保持不变。
+
 **不建议移除配套的 KaTeX 字体**：系统字体可能出现缺字或排版偏差。
 如果确实不需要携带字体资源，可排除 `latex-fonts-katex` 模块；默认配置会安全回退到系统字体，不会因字体缺失而崩溃：
 

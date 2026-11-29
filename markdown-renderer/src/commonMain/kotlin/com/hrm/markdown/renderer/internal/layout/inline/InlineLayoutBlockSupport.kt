@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.hrm.latex.renderer.measure.LatexMeasurerState
 import com.hrm.markdown.renderer.ResolvedMarkdownStyle
+import com.hrm.markdown.renderer.MarkdownMathState
 import com.hrm.markdown.renderer.inline.InlinePlaceholderId
 import com.hrm.markdown.renderer.inline.InlineRenderResult
 import com.hrm.markdown.renderer.inline.InlineWidgetPaintPayload
@@ -82,8 +83,8 @@ internal fun buildInlineLayoutLines(
 
                 is LineItem.InlineItem -> {
                     val widget = widgetById[item.id]
-                    val runTop = lineTop +
-                        ((line.lineHeightPx - item.heightPx) / 2f).coerceAtLeast(0f)
+                    val runTop = lineTop + (item.baselinePx?.let { line.baselinePx - it }
+                        ?: ((line.lineHeightPx - item.heightPx) / 2f).coerceAtLeast(0f))
                     val run = LayoutWidgetRun(
                         identity = widget?.identity ?: identity,
                         frame = LayoutRect(runLeft, runTop, item.widthPx, item.heightPx),
@@ -150,6 +151,7 @@ internal fun buildInlineLayoutBlockFromModel(
     theme: ResolvedMarkdownStyle,
     directiveRegistry: MarkdownDirectiveRegistry,
     latexMeasurer: LatexMeasurerState,
+    mathState: MarkdownMathState? = null,
     density: Density,
     textMeasurer: TextMeasurer,
     inlineLayoutRuntime: InlineLayoutRuntime,
@@ -169,6 +171,9 @@ internal fun buildInlineLayoutBlockFromModel(
         onLinkClick = onLinkClick,
         onFootnoteClick = onFootnoteClick,
         latexMeasurer = latexMeasurer,
+        mathState = mathState,
+        layoutDirection = layoutDirection,
+        maxWidthPx = (width - insets.left - insets.right).coerceAtLeast(0f),
         density = density,
         textMeasurer = textMeasurer,
     )

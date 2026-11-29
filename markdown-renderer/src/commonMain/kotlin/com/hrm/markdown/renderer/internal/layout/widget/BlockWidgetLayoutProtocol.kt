@@ -47,8 +47,22 @@ private fun measureMathWidget(
     environment: LayoutEnvironment,
 ): BlockWidgetMeasurement {
     val config = environment.latexConfig
-    val dimensions = environment.latexMeasurer.measure(widget.latex.trim())
     val padding = with(environment.density) { environment.markdownTheme.layout.blockPadding.toPx() }
+    environment.mathState?.let { state ->
+        val content = state.prepare(
+            widget.latex, true, environment.markdownTheme.bodyStyle,
+            environment.density, environment.layoutDirection,
+            (viewportWidthPx - padding * 2f).coerceAtLeast(0f), environment.textMeasurer,
+        )
+        return BlockWidgetMeasurement(
+            widthPx = max(viewportWidthPx, content.widthPx + padding * 2f),
+            heightPx = content.heightPx + padding * 2f,
+            baselinePx = content.baselinePx?.plus(padding),
+            scrollableHorizontally = content.widthPx + padding * 2f > viewportWidthPx,
+            mathContent = content,
+        )
+    }
+    val dimensions = environment.latexMeasurer.measure(widget.latex.trim())
     val contentHeight = dimensions?.heightPx ?: environment.lineHeightPx(
         TextStyle(fontSize = config.fontSize)
     )

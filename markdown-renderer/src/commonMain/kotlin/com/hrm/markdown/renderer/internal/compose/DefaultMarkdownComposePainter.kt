@@ -598,6 +598,7 @@ private fun PaintWidgetBlock(
         is MathBlockWidgetModel -> MathBlockRenderer(
             latex = widget.latex,
             modifier = modifier,
+            prepared = block.measurement.mathContent,
         )
 
         is DiagramBlockWidgetModel -> RenderDiagramBlockWidgetModel(

@@ -87,9 +87,15 @@ internal fun computeInlineFlowLayout(
     fun flushLine(force: Boolean = false) {
         if (!force && currentItems.isEmpty()) return
         val textItems = currentItems.filterIsInstance<LineItem.TextItem>()
-        val maxTextAscentPx = textItems.maxOfOrNull { it.baselinePx } ?: baseTextBaselinePx
-        val maxTextDescentPx = textItems.maxOfOrNull { it.heightPx - it.baselinePx }
+        var maxTextAscentPx = textItems.maxOfOrNull { it.baselinePx } ?: baseTextBaselinePx
+        var maxTextDescentPx = textItems.maxOfOrNull { it.heightPx - it.baselinePx }
             ?: (baseTextHeightPx - baseTextBaselinePx)
+        for (item in currentItems) {
+            if (item is LineItem.InlineItem && item.baselinePx != null) {
+                maxTextAscentPx = maxOf(maxTextAscentPx, item.baselinePx)
+                maxTextDescentPx = maxOf(maxTextDescentPx, item.heightPx - item.baselinePx)
+            }
+        }
         val alignedTextHeightPx = maxTextAscentPx + maxTextDescentPx
         val lineHeightPx = maxOf(baseLineHeightPx, maxItemHeight, alignedTextHeightPx)
         val textLeadingPx = ((lineHeightPx - alignedTextHeightPx) / 2f).coerceAtLeast(0f)
@@ -130,6 +136,7 @@ internal fun computeInlineFlowLayout(
                         sourceStart = token.sourceStart,
                         sourceEnd = token.sourceEnd,
                         naturalWidthPx = w,
+                        baselinePx = token.placeholder.baselinePx,
                     )
                 )
                 currentWidth += layoutWidthPx

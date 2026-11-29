@@ -44,6 +44,8 @@ data class MarkdownComponents(
      * 消失（[MarkdownSelectionActions.dismiss] 清除选区）。
      */
     val selectionToolbar: (@Composable (MarkdownSelectionInfo, MarkdownSelectionActions) -> Unit)? = null,
+    /** Optional measured formula renderer. Null preserves the built-in KaTeX rendering path. */
+    val math: MarkdownMathRenderer? = null,
 ) {
     companion object {
         val Default = MarkdownComponents()

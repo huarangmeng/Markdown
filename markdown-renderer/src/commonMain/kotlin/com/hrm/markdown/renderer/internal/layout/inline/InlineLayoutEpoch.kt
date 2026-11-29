@@ -51,6 +51,7 @@ internal class InlineLayoutEpoch(
     private val latexMeasurerIdentity: ReferentialIdentity,
     private val onLinkClickIdentity: ReferentialIdentity,
     private val onFootnoteClickIdentity: ReferentialIdentity,
+    private val mathStateIdentity: ReferentialIdentity = ReferentialIdentity.of(null),
 ) {
     private val cachedHashCode: Int = calculateHashCode()
 
@@ -64,6 +65,7 @@ internal class InlineLayoutEpoch(
             fontScaleBits == other.fontScaleBits &&
             textMeasurerIdentity == other.textMeasurerIdentity &&
             latexMeasurerIdentity == other.latexMeasurerIdentity &&
+            mathStateIdentity == other.mathStateIdentity &&
             onLinkClickIdentity == other.onLinkClickIdentity &&
             onFootnoteClickIdentity == other.onFootnoteClickIdentity
     }
@@ -78,6 +80,7 @@ internal class InlineLayoutEpoch(
         result = 31 * result + fontScaleBits
         result = 31 * result + textMeasurerIdentity.hashCode()
         result = 31 * result + latexMeasurerIdentity.hashCode()
+        result = 31 * result + mathStateIdentity.hashCode()
         result = 31 * result + onLinkClickIdentity.hashCode()
         return 31 * result + onFootnoteClickIdentity.hashCode()
     }

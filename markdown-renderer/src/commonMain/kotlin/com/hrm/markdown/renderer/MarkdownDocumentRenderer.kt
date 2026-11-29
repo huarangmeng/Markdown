@@ -54,7 +54,7 @@ internal fun MarkdownDocumentRenderer(
     externalScrollState: ScrollState? = null,
 ) {
     DisposableEffect(state) { onDispose { state.clearSelectionAction = null; state.scrollEnabled = false } }
-    val latexState = rememberMarkdownLatexState(config.latexConfig)
+    val latexState = rememberMarkdownLatexState(config.latexConfig, components.math)
     val renderMode = remember(enableScroll) {
         resolveMarkdownRenderMode(enableScroll = enableScroll)
     }
@@ -146,6 +146,7 @@ internal fun MarkdownDocumentRenderer(
                 layoutDirection,
                 textMeasurer,
                 latexMeasurer,
+                latexState.math,
                 diagramHostRegistry,
                 components.codeBlockHeader?.height,
                 components.tableToolbar?.height,
@@ -161,6 +162,7 @@ internal fun MarkdownDocumentRenderer(
                         density = density,
                         textMeasurer = textMeasurer,
                         latexMeasurer = latexMeasurer,
+                        mathState = latexState.math,
                         diagramHostRegistry = diagramHostRegistry,
                         layoutDirection = layoutDirection,
                         components = components,
@@ -177,6 +179,7 @@ internal fun MarkdownDocumentRenderer(
                             density = density,
                             textMeasurer = textMeasurer,
                             latexMeasurer = latexMeasurer,
+                            mathState = latexState.math,
                             diagramHostRegistry = diagramHostRegistry,
                             layoutDirection = layoutDirection,
                             components = components,

@@ -46,5 +46,6 @@ internal sealed class LineItem {
         override val sourceEnd: Int? = null,
         /** 行内项自身的真实宽度；超宽被夹到行宽时据此提供横向滚动。 */
         val naturalWidthPx: Float = widthPx,
+        val baselinePx: Float? = null,
     ) : LineItem()
 }

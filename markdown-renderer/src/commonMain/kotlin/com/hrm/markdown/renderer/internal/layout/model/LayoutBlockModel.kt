@@ -2,6 +2,7 @@ package com.hrm.markdown.renderer.internal.layout.model
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import com.hrm.markdown.renderer.MarkdownMathContent
 import com.hrm.markdown.renderer.inline.InlinePlaceholderId
 import com.hrm.markdown.renderer.inline.InlineWidgetPaintPayload
 import com.hrm.markdown.renderer.internal.core.identity.RenderIdentity
@@ -207,6 +208,7 @@ data class BlockWidgetMeasurement(
     val heightPx: Float,
     val baselinePx: Float? = null,
     val scrollableHorizontally: Boolean = false,
+    val mathContent: MarkdownMathContent? = null,
 )
 
 internal data class LayoutInlineBlockModel(

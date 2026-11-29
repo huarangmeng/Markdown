@@ -33,6 +33,7 @@ import com.hrm.codehigh.renderer.measureInlineCodeSize
 import com.hrm.latex.renderer.measure.LatexMeasurerState
 import com.hrm.markdown.parser.core.CharacterUtils
 import com.hrm.markdown.renderer.MarkdownImageData
+import com.hrm.markdown.renderer.MarkdownMathState
 import com.hrm.markdown.renderer.ResolvedMarkdownStyle
 import com.hrm.markdown.renderer.internal.adapter.createDirectiveInlineRenderScope
 import com.hrm.markdown.renderer.internal.compose.CitationAnnotationTag
@@ -66,11 +67,17 @@ internal fun buildInlineRenderResultFromModel(
     latexMeasurer: LatexMeasurerState,
     density: Density,
     textMeasurer: TextMeasurer,
+    mathState: MarkdownMathState? = null,
+    layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+    maxWidthPx: Float = Float.POSITIVE_INFINITY,
 ): InlineRenderResult {
     val flowSegments = mutableListOf<InlineFlowSegment>()
     val context = InlineRenderBuildContext(
         paintPayloads = linkedMapOf(),
         flowSegments = flowSegments,
+        mathState = mathState,
+        layoutDirection = layoutDirection,
+        maxWidthPx = maxWidthPx,
     )
     val annotated = buildAnnotatedString {
         renderInlineModel(
@@ -91,6 +98,7 @@ internal fun buildInlineRenderResultFromModel(
         paintPayloads = context.paintPayloads,
         flowInput = InlineFlowInput(flowSegments),
         inlineMathBuildRequests = context.inlineMathBuildRequests,
+        hasCustomMath = mathState != null,
     )
 }
 
@@ -358,7 +366,8 @@ private fun AnnotatedString.Builder.renderWidgetAtom(
             hostTextStyle,
             context,
             latexMeasurer,
-            density
+            density,
+            textMeasurer,
         )
 
         is SpoilerWidgetModel -> renderSpoilerWidget(
@@ -463,8 +472,26 @@ private fun AnnotatedString.Builder.renderInlineMathWidget(
     context: InlineRenderBuildContext,
     latexMeasurer: LatexMeasurerState,
     density: Density,
+    textMeasurer: TextMeasurer,
 ) {
     context.recordInlineMathBuildRequest()
+    context.mathState?.let { state ->
+        val prepared = state.prepare(
+            widget.latex, false, hostTextStyle, density, context.layoutDirection,
+            context.maxWidthPx, textMeasurer,
+        )
+        context.emitWidgetPayload(
+            this, InlinePlaceholderId.from(widget),
+            inlineWidgetPaintPayload(
+                alternateText = widget.latex,
+                widthPx = prepared.widthPx,
+                heightPx = prepared.heightPx,
+                baselinePx = prepared.baselinePx,
+                content = { prepared.content(Modifier.fillMaxSize()) },
+            ),
+        )
+        return
+    }
     val trimmedLatex = widget.latex.trim()
     val inlineContent = latexMeasurer.inlineContent(trimmedLatex)
     if (inlineContent == null) {

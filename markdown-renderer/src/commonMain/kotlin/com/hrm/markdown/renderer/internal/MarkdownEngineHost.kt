@@ -7,6 +7,7 @@ import com.hrm.latex.renderer.measure.LatexMeasurerState
 import com.hrm.markdown.parser.ast.Document
 import com.hrm.markdown.renderer.DiagramHostRegistry
 import com.hrm.markdown.renderer.MarkdownComponents
+import com.hrm.markdown.renderer.MarkdownMathState
 import com.hrm.markdown.renderer.ResolvedMarkdownStyle
 import com.hrm.markdown.renderer.internal.compose.DefaultMarkdownComposePainter
 import com.hrm.markdown.renderer.internal.compose.MarkdownComposePainter
@@ -59,6 +60,7 @@ internal class MarkdownEngineHost(
         density: Density,
         textMeasurer: TextMeasurer,
         latexMeasurer: LatexMeasurerState,
+        mathState: MarkdownMathState? = null,
         diagramHostRegistry: DiagramHostRegistry,
         layoutDirection: LayoutDirection = LayoutDirection.Ltr,
         components: MarkdownComponents = MarkdownComponents.Default,
@@ -74,6 +76,7 @@ internal class MarkdownEngineHost(
                 density = density,
                 textMeasurer = textMeasurer,
                 latexMeasurer = latexMeasurer,
+            mathState = mathState,
                 diagramHostRegistry = diagramHostRegistry,
                 layoutDirection = layoutDirection,
                 components = components,
@@ -91,6 +94,7 @@ internal class MarkdownEngineHost(
         density: Density,
         textMeasurer: TextMeasurer,
         latexMeasurer: LatexMeasurerState,
+        mathState: MarkdownMathState? = null,
         diagramHostRegistry: DiagramHostRegistry,
         layoutDirection: LayoutDirection = LayoutDirection.Ltr,
         components: MarkdownComponents = MarkdownComponents.Default,
@@ -105,6 +109,7 @@ internal class MarkdownEngineHost(
             density = density,
             textMeasurer = textMeasurer,
             latexMeasurer = latexMeasurer,
+            mathState = mathState,
             diagramHostRegistry = diagramHostRegistry,
             layoutDirection = layoutDirection,
             components = components,
@@ -122,6 +127,7 @@ internal class MarkdownEngineHost(
         density: Density,
         textMeasurer: TextMeasurer,
         latexMeasurer: LatexMeasurerState,
+        mathState: MarkdownMathState? = null,
         diagramHostRegistry: DiagramHostRegistry,
         layoutDirection: LayoutDirection,
         components: MarkdownComponents,
@@ -135,6 +141,7 @@ internal class MarkdownEngineHost(
         layoutDirection = layoutDirection,
         textMeasurer = textMeasurer,
         latexMeasurer = latexMeasurer,
+        mathState = mathState,
         directiveRegistry = facadeState.directiveRegistry,
         latexConfig = facadeState.config.latexConfig,
         diagramHostRegistry = diagramHostRegistry,
@@ -150,6 +157,7 @@ internal class MarkdownEngineHost(
             density = density,
             textMeasurer = textMeasurer,
             latexMeasurer = latexMeasurer,
+            mathState = mathState,
         ),
     )
 }
