@@ -200,6 +200,45 @@ override fun registerReplacements(registrar: MarkdownPluginRegistrar) {
 以及对源代码的选择。内置 CodeHigh 渲染器提供 `onCodeTokenClick`。自定义渲染器可以在其 Compose
 内容中处理自己的交互。
 
+### 自定义图片渲染
+
+图片默认由 Coil3 加载。要替换加载或绘制实现，通过 `directivePlugins` 注册 `MarkdownImageRenderer`。
+
+```kotlin
+import coil3.compose.AsyncImage
+import com.hrm.markdown.renderer.Markdown
+import com.hrm.markdown.renderer.MarkdownImageRenderer
+import com.hrm.markdown.renderer.MarkdownRenderKeys
+import com.hrm.markdown.runtime.MarkdownDirectivePlugin
+import com.hrm.markdown.runtime.MarkdownPluginRegistrar
+
+val imagePlugin = object : MarkdownDirectivePlugin {
+    override val id = "app-image"
+
+    override fun registerReplacements(registrar: MarkdownPluginRegistrar) {
+        val renderer: MarkdownImageRenderer = { data, modifier ->
+            AsyncImage(
+                model = data.url,
+                contentDescription = data.altText,
+                modifier = modifier,
+            )
+        }
+        registrar.replace(MarkdownRenderKeys.Image, renderer)
+    }
+}
+
+Markdown(markdown = markdownText, directivePlugins = listOf(imagePlugin))
+```
+
+Markdown 图片、安全 HTML 图片和 Figure 中的图片共用此入口。回调会收到 URL、替代文本、标题、
+尺寸和属性，绘制时应用传入的 Modifier。Markdown 负责行内占位，并分发 `MarkdownInteractions.onImageClick`。
+
+支持在 Markdown 中指定图片尺寸：
+```markdown
+![照片](https://example.com/photo.png =400x300)
+![自动宽度](https://example.com/photo.png =x200)
+```
+
 ### 添加自定义指令语法
 
 通过 `directivePlugins` 接入视频等自定义语法，并使用原生 Compose 组件渲染。
@@ -717,47 +756,6 @@ HTML，不进行半截渲染。
 按照 CommonMark 规则，块级标签必须独占行首。`文本 <p>块</p> 文本` 不是合法的块级
 写法，会保留为行内源码；应将 `p` 独立成行。通过 `MarkdownHtml.render`
 导出 HTML 时，原始 HTML 仍会继续透传。
-
----
-
-## 🖼️ 自定义图片渲染
-
-图片默认由 Coil3 加载。要替换加载或绘制实现，通过 `directivePlugins` 注册 `MarkdownImageRenderer`。
-
-```kotlin
-import coil3.compose.AsyncImage
-import com.hrm.markdown.renderer.Markdown
-import com.hrm.markdown.renderer.MarkdownImageRenderer
-import com.hrm.markdown.renderer.MarkdownRenderKeys
-import com.hrm.markdown.runtime.MarkdownDirectivePlugin
-import com.hrm.markdown.runtime.MarkdownPluginRegistrar
-
-val imagePlugin = object : MarkdownDirectivePlugin {
-    override val id = "app-image"
-
-    override fun registerReplacements(registrar: MarkdownPluginRegistrar) {
-        val renderer: MarkdownImageRenderer = { data, modifier ->
-            AsyncImage(
-                model = data.url,
-                contentDescription = data.altText,
-                modifier = modifier,
-            )
-        }
-        registrar.replace(MarkdownRenderKeys.Image, renderer)
-    }
-}
-
-Markdown(markdown = markdownText, directivePlugins = listOf(imagePlugin))
-```
-
-Markdown 图片、安全 HTML 图片和 Figure 中的图片共用此入口。回调会收到 URL、替代文本、标题、
-尺寸和属性，绘制时应用传入的 Modifier。Markdown 负责行内占位，并分发 `MarkdownInteractions.onImageClick`。
-
-支持在 Markdown 中指定图片尺寸：
-```markdown
-![照片](https://example.com/photo.png =400x300)
-![自动宽度](https://example.com/photo.png =x200)
-```
 
 ---
 

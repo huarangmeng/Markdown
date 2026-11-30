@@ -204,6 +204,46 @@ scrolling for oversized content, the external code-block header, and selection o
 The built-in CodeHigh renderer provides `onCodeTokenClick`. A custom renderer can handle
 interactions inside its own Compose content.
 
+### Custom Image Rendering
+
+Coil3 loads images by default. Register a `MarkdownImageRenderer` through `directivePlugins` to choose a custom loader or painter.
+
+```kotlin
+import coil3.compose.AsyncImage
+import com.hrm.markdown.renderer.Markdown
+import com.hrm.markdown.renderer.MarkdownImageRenderer
+import com.hrm.markdown.renderer.MarkdownRenderKeys
+import com.hrm.markdown.runtime.MarkdownDirectivePlugin
+import com.hrm.markdown.runtime.MarkdownPluginRegistrar
+
+val imagePlugin = object : MarkdownDirectivePlugin {
+    override val id = "app-image"
+
+    override fun registerReplacements(registrar: MarkdownPluginRegistrar) {
+        val renderer: MarkdownImageRenderer = { data, modifier ->
+            AsyncImage(
+                model = data.url,
+                contentDescription = data.altText,
+                modifier = modifier,
+            )
+        }
+        registrar.replace(MarkdownRenderKeys.Image, renderer)
+    }
+}
+
+Markdown(markdown = markdownText, directivePlugins = listOf(imagePlugin))
+```
+
+The plugin receives the URL, alt text, title, dimensions, and attributes for Markdown images,
+safe HTML images, and images in figures. Apply the supplied modifier to the rendered content.
+Markdown handles inline image placement and dispatches `MarkdownInteractions.onImageClick`.
+
+Supports size specification in Markdown:
+```markdown
+![Photo](https://example.com/photo.png =400x300)
+![Auto width](https://example.com/photo.png =x200)
+```
+
 ### Add custom directive syntax
 
 Use `directivePlugins` to add custom syntax such as video embeds and render it with native Compose
@@ -731,48 +771,6 @@ atomically to visible raw HTML.
 A block tag must start on its own line according to CommonMark rules. In particular,
 `text <p>block</p> text` is invalid block markup and remains inline source; put the `p` element
 on its own line. `MarkdownHtml.render` continues to pass raw HTML through when exporting HTML.
-
----
-
-## 🖼️ Custom Image Rendering
-
-Coil3 loads images by default. Register a `MarkdownImageRenderer` through `directivePlugins` to choose a custom loader or painter.
-
-```kotlin
-import coil3.compose.AsyncImage
-import com.hrm.markdown.renderer.Markdown
-import com.hrm.markdown.renderer.MarkdownImageRenderer
-import com.hrm.markdown.renderer.MarkdownRenderKeys
-import com.hrm.markdown.runtime.MarkdownDirectivePlugin
-import com.hrm.markdown.runtime.MarkdownPluginRegistrar
-
-val imagePlugin = object : MarkdownDirectivePlugin {
-    override val id = "app-image"
-
-    override fun registerReplacements(registrar: MarkdownPluginRegistrar) {
-        val renderer: MarkdownImageRenderer = { data, modifier ->
-            AsyncImage(
-                model = data.url,
-                contentDescription = data.altText,
-                modifier = modifier,
-            )
-        }
-        registrar.replace(MarkdownRenderKeys.Image, renderer)
-    }
-}
-
-Markdown(markdown = markdownText, directivePlugins = listOf(imagePlugin))
-```
-
-The plugin receives the URL, alt text, title, dimensions, and attributes for Markdown images,
-safe HTML images, and images in figures. Apply the supplied modifier to the rendered content.
-Markdown handles inline image placement and dispatches `MarkdownInteractions.onImageClick`.
-
-Supports size specification in Markdown:
-```markdown
-![Photo](https://example.com/photo.png =400x300)
-![Auto width](https://example.com/photo.png =x200)
-```
 
 ---
 
