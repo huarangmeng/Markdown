@@ -11,8 +11,11 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import com.hrm.markdown.renderer.DefaultMarkdownImage
@@ -69,17 +72,18 @@ internal fun MarkdownInteractiveText(
         return
     }
     val geometry = remember { CitationGeometry() }
-    val interactiveText = remember(text, citations, inlineElements, interactions) {
-        AnnotatedString.Builder(text).apply {
+    val uriHandler = LocalUriHandler.current
+    val interactiveText = remember(text, citations, inlineElements, interactions, uriHandler) {
+        val observers = buildList {
             for (citation in citations) {
                 val id = citation.item.substringBefore(':').toLong()
                 val key = citation.item.substringAfter(':')
-                addLink(LinkAnnotation.Clickable(
+                add(AnnotatedString.Range(LinkAnnotation.Clickable(
                     tag = "citation",
                     linkInteractionListener = {
                         interactions?.citation(key, id, geometry.bounds(citation.start, citation.end))
                     },
-                ), citation.start, citation.end)
+                ), citation.start, citation.end))
             }
             for (element in inlineElements) {
                 // 注解值：occurrenceId|kind|payload|attributes，后两段各自用 \u001f 分隔键值对
@@ -88,11 +92,8 @@ internal fun MarkdownInteractiveText(
                 val kind = parts.getOrNull(1).orEmpty()
                 val payload = decodePairs(parts.getOrNull(2))
                 val attributes = decodePairs(parts.getOrNull(3))
-                val originalLink = text.getLinkAnnotations(element.start, element.end)
-                    .firstOrNull { it.start <= element.start && it.end >= element.end }?.item
-                addLink(LinkAnnotation.Clickable(
+                add(AnnotatedString.Range(LinkAnnotation.Clickable(
                     tag = kind.ifEmpty { "inline-element" },
-                    styles = originalLink?.styles,
                     linkInteractionListener = {
                         interactions?.inlineElement(
                             kind,
@@ -102,11 +103,11 @@ internal fun MarkdownInteractiveText(
                             id,
                             geometry.bounds(element.start, element.end),
                         )
-                        originalLink?.linkInteractionListener?.onClick(originalLink)
                     },
-                ), element.start, element.end)
+                ), element.start, element.end))
             }
-        }.toAnnotatedString()
+        }
+        bindMarkdownLinks(text, observers, uriHandler)
     }
     BasicText(
         text = interactiveText,
@@ -119,6 +120,49 @@ internal fun MarkdownInteractiveText(
             onTextLayout?.invoke(it)
         },
     )
+}
+
+/** Compose accessibility requires links in text order with no overlapping ranges. */
+internal fun bindMarkdownLinks(
+    text: AnnotatedString,
+    observers: List<AnnotatedString.Range<LinkAnnotation.Clickable>>,
+    uriHandler: UriHandler,
+): AnnotatedString {
+    if (observers.isEmpty()) return text
+    val originalLinks = text.getLinkAnnotations(0, text.length)
+    val boundaries = (originalLinks + observers).flatMap { listOf(it.start, it.end) }.distinct().sorted()
+    val withoutLinks = text.flatMapAnnotations { if (it.item is LinkAnnotation) emptyList() else listOf(it) }
+    return AnnotatedString.Builder(withoutLinks).apply {
+        for ((start, end) in boundaries.zipWithNext()) {
+            val original = originalLinks.firstOrNull { it.start <= start && it.end >= end }?.item
+            val active = observers.filter { it.start <= start && it.end >= end }
+            if (active.isEmpty()) {
+                when (original) {
+                    is LinkAnnotation.Clickable -> addLink(original, start, end)
+                    is LinkAnnotation.Url -> addLink(original, start, end)
+                }
+                continue
+            }
+            val listener = LinkInteractionListener {
+                // Observers retain their full source range and lazy geometry, even across splits.
+                active.forEach { it.item.linkInteractionListener?.onClick(it.item) }
+                if (original?.linkInteractionListener != null) {
+                    original.linkInteractionListener?.onClick(original)
+                } else if (original is LinkAnnotation.Url) {
+                    try {
+                        uriHandler.openUri(original.url)
+                    } catch (_: IllegalArgumentException) {
+                        // Match Compose's default handling of an unopenable URL.
+                    }
+                }
+            }
+            when (original) {
+                is LinkAnnotation.Clickable -> addLink(original.copy(linkInteractionListener = listener), start, end)
+                is LinkAnnotation.Url -> addLink(original.copy(linkInteractionListener = listener), start, end)
+                else -> addLink(active.last().item.copy(linkInteractionListener = listener), start, end)
+            }
+        }
+    }.toAnnotatedString()
 }
 
 /** The same wrapper serves inline images, HTML images and figures, including custom loaders. */
