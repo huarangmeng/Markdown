@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.dp
  * Keeping these values here prevents the measurement and paint paths from drifting apart.
  */
 internal object LayoutTokens {
+    val DisclosureIndicatorWidth = 24.dp
     val ColumnsSpacing = 8.dp
     val ListTightItemSpacing = 2.dp
     val TabContentPadding = 12.dp

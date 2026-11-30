@@ -72,6 +72,8 @@ Benchmark commands and baseline maintenance live in [markdown-benchmark/AGENTS.m
   publication splices and retains immutable IR, with identities independent of source coordinates.
 - Input-transformer identity controls parser state; renderer callbacks control layout/rendering.
   IR compilation depends only on heading numbering and soft-break policy, not streaming state.
+- Safe HTML disclosures pair renderer root slots after parser publication, preserving the parser and
+  HTML export paths. Keep documents without disclosures on the persistent slot splice path.
 - Inline text layout uses source offsets and bounded, overlapping measurement windows. Window ends
   must not introduce synthetic line breaks. Keep Unicode-safe search bounds advancing, preserve
   source/style ranges, and verify measured-character budgets in `InlineFlowLongTextTest`.

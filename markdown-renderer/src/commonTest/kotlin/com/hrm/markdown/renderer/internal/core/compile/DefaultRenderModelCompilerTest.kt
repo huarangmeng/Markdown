@@ -7,7 +7,9 @@ import com.hrm.markdown.parser.ast.Paragraph
 import com.hrm.markdown.parser.ast.StyledText
 import com.hrm.markdown.parser.ast.TableHead
 import com.hrm.markdown.parser.ast.Text
+import com.hrm.markdown.renderer.MarkdownHtml
 import com.hrm.markdown.renderer.inline.InlinePlaceholderId
+import com.hrm.markdown.renderer.internal.compose.withVisibleDisclosures
 import com.hrm.markdown.renderer.internal.core.model.BlockQuoteBlockModel
 import com.hrm.markdown.renderer.internal.core.model.FallbackContainerBlockModel
 import com.hrm.markdown.renderer.internal.core.model.FallbackLeafBlockModel
@@ -31,9 +33,12 @@ import com.hrm.markdown.renderer.internal.core.model.TextAtom
 import com.hrm.markdown.renderer.internal.core.model.ThematicBreakBlockModel
 import com.hrm.markdown.renderer.internal.core.model.WidgetAtom
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class DefaultRenderModelCompilerTest {
@@ -547,6 +552,61 @@ class DefaultRenderModelCompilerTest {
     }
 
     @Test
+    fun should_group_markdown_body_with_html_disclosure_without_changing_html_export() {
+        val source = """
+            <details>
+            <summary><strong>Summary</strong></summary>
+
+            **Markdown body**
+
+            </details>
+
+            Tail
+        """.trimIndent()
+        val document = DefaultRenderModelCompiler.compile(MarkdownParser().parse(source), RenderCompileEnvironment())
+        val disclosure = assertIs<HtmlContainerBlockModel>(document.blocks.first())
+        assertEquals(false, disclosure.disclosureOpen)
+        assertEquals(2, document.blocks.size)
+        val summary = assertIs<HtmlParagraphBlockModel>(disclosure.children.first())
+        assertEquals("strong", assertIs<TextAtom>(summary.inline.atoms.single()).marks.single().kind)
+        assertIs<ParagraphBlockModel>(disclosure.children.last())
+        val collapsed = document.withVisibleDisclosures(emptyMap())
+        assertEquals(listOf(summary), assertIs<HtmlContainerBlockModel>(collapsed.blocks.first()).children)
+        assertSame(document.blocks.last(), collapsed.blocks.last())
+        val exported = MarkdownHtml.render(source)
+        assertContains(exported, "<summary><strong>Summary</strong></summary>")
+        assertContains(exported, "<p><strong>Markdown body</strong></p>")
+    }
+
+    @Test
+    fun should_group_a_streamed_disclosure_only_after_its_closing_tag_arrives() {
+        val parser = MarkdownParser().apply { beginStream() }
+        val session = RenderCompileSession()
+        val environment = RenderCompileEnvironment()
+        val before = session.compile(parser.append("Stable\n\n<details><summary>Summary</summary>\n\nBody\n\n"), environment)
+        assertFalse(before.hasDisclosures)
+        assertIs<HtmlBlockModel>(before.blocks[1])
+        assertIs<ParagraphBlockModel>(before.blocks[2])
+
+        val after = session.compile(parser.append("</details>\n\n"), environment)
+        assertFalse(session.lastUpdate.coldRebuild)
+        assertSame(before.blocks.first(), after.blocks.first())
+        val disclosure = assertIs<HtmlContainerBlockModel>(after.blocks[1])
+        assertEquals(before.blocks[1].identity.stableId, disclosure.identity.stableId)
+        assertEquals(2, disclosure.children.size)
+        assertEquals(2, after.blocks.size)
+    }
+
+    @Test
+    fun should_compile_open_html_disclosure_with_safe_html_body() {
+        val disclosure = assertIs<HtmlContainerBlockModel>(compileSingleBlock(
+            "<details open><summary>Summary</summary><p>Body</p></details>",
+        ))
+        assertEquals(true, disclosure.disclosureOpen)
+        assertEquals(2, disclosure.children.size)
+    }
+
+    @Test
     fun should_keep_raw_html_block_when_fragment_is_malformed_or_unsupported() {
         val inputs = listOf(
             "<div><strong>broken</div>",
@@ -556,6 +616,8 @@ class DefaultRenderModelCompilerTest {
             "<table><tr><td>one</td></tr><tr><td>two</td><td>three</td></tr></table>",
             "<div><p>safe</p><table><tr><td><div>unsupported cell content</div></td></tr></table></div>",
             "<aside><abbr title=\"Title\" onclick=\"alert(1)\">unsafe</abbr></aside>",
+            "<details open onclick=\"alert(1)\"><summary>Unsafe</summary><p>Body</p></details>",
+            "<details><summary>Summary</summary><form>Unsupported</form></details>",
             "<dl><dd>Description without a term</dd></dl>",
             "<dl><dt>Term</dt><dd onclick=\"alert(1)\">unsafe</dd></dl>",
             "<figure><img src=\"javascript:alert(1)\"><figcaption>unsafe</figcaption></figure>",

@@ -118,16 +118,16 @@ object DefaultRenderModelCompiler : RenderModelCompiler {
             tocEntries = collectHeadingEntries(document),
             softBreakPolicy = environment.softBreakPolicy,
         )
-        val blocks = RenderBlockSlots.from(blockNodes.map { compileBlock(it, context) })
+        val slots = RenderBlockSlots.from(blockNodes.map { compileBlock(it, context, allowDisclosure = true) })
         val model = InternalRenderDocumentModel(
             identity = context.identities.identity(document),
-            blocks = blocks,
+            blocks = slots.groupDisclosures(),
             metadata = InternalRenderDocumentMetadata(
-                footnotes = blocks.mapNotNull { block ->
+                footnotes = slots.mapNotNull { block ->
                     val footnote = block as? FootnoteDefinitionBlockModel ?: return@mapNotNull null
                     footnote.label.takeIf { it.isNotBlank() }?.let { it to footnote.identity }
                 }.toMap().renderSnapshotMap(),
-                footnoteDefinitions = blocks.mapNotNull { block ->
+                footnoteDefinitions = slots.mapNotNull { block ->
                     val footnote = block as? FootnoteDefinitionBlockModel ?: return@mapNotNull null
                     FootnoteDefinitionMetadata(
                         label = footnote.label,
@@ -155,8 +155,9 @@ object DefaultRenderModelCompiler : RenderModelCompiler {
                     )
                 }.renderSnapshotList(),
             ),
+            hasDisclosures = slots.hasDisclosures,
         )
-        return FullRenderCompileResult(model, context.identities.visitedNodes)
+        return FullRenderCompileResult(model, slots, context.identities.visitedNodes)
     }
 
     /** Compile only the inserted publication range; stable document regions are not accessed. */
@@ -180,13 +181,17 @@ object DefaultRenderModelCompiler : RenderModelCompiler {
             softBreakPolicy = environment.softBreakPolicy,
         )
         return InsertedRenderCompileResult(
-            roots.map { compileBlock(it, context) },
+            roots.map { compileBlock(it, context, allowDisclosure = true) },
             context.identities.visitedNodes,
         )
     }
 }
 
-internal data class FullRenderCompileResult(val model: InternalRenderDocumentModel, val visitedNodes: Int)
+internal data class FullRenderCompileResult(
+    val model: InternalRenderDocumentModel,
+    val slots: RenderBlockSlots,
+    val visitedNodes: Int,
+)
 internal data class InsertedRenderCompileResult(val slots: List<InternalRenderBlockModel?>, val visitedNodes: Int)
 
 private fun compileBlocks(
@@ -201,6 +206,7 @@ private fun compileBlocks(
 private fun compileBlock(
     node: Node,
     context: CompileContext,
+    allowDisclosure: Boolean = false,
 ): InternalRenderBlockModel? {
     val identity = context.identities.identity(node)
     return when (node) {
@@ -291,7 +297,7 @@ private fun compileBlock(
             ),
         )
 
-        is HtmlBlock -> HtmlBlockModelCompiler.compile(node, identity) ?: HtmlBlockModel(
+        is HtmlBlock -> HtmlBlockModelCompiler.compile(node, identity, allowDisclosure) ?: HtmlBlockModel(
             identity = identity,
             html = node.literal,
         )

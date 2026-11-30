@@ -237,7 +237,7 @@
 > **备注**: `BlockParser.tryParseTocPlaceholder()` 解析 `[TOC]` 后续的配置行（`:key=value` 格式），将参数写入 `TocPlaceholder` 节点的 `minDepth`/`maxDepth`/`excludeIds`/`order` 属性。渲染器据此过滤标题深度范围、排除指定 ID、调整排序方式。
 
 #### 可折叠内容（扩展）
-- ✅ `<details><summary>标题</summary>内容</details>` 按 CommonMark 作为 HTML 块类型 6 识别；Compose 安全 HTML 暂不映射为交互折叠，未支持时保持原始 HTML
+- ✅ `<details><summary>标题</summary>内容</details>` 按 CommonMark 作为 HTML 块类型 6 识别。Compose 在独立、安全的折叠块中支持原生展开和收起，也支持由空行隔开的 Markdown 正文。
 
 #### 脚注定义（扩展）
 - ✅ `[^label]: content` 单行脚注

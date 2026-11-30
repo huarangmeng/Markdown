@@ -23,6 +23,7 @@ import com.hrm.markdown.renderer.internal.core.model.DefinitionListBlockModel
 import com.hrm.markdown.renderer.internal.core.model.DefinitionTermBlockModel
 import com.hrm.markdown.renderer.internal.core.model.FigureBlockModel
 import com.hrm.markdown.renderer.internal.core.model.HeadingBlockModel
+import com.hrm.markdown.renderer.internal.core.model.HtmlBlockModel
 import com.hrm.markdown.renderer.internal.core.model.HtmlContainerBlockModel
 import com.hrm.markdown.renderer.internal.core.model.HtmlParagraphBlockModel
 import com.hrm.markdown.renderer.internal.core.model.InlineModel
@@ -86,7 +87,7 @@ internal object HtmlBlockModelCompiler {
         data object Unsupported : InlineParagraphCompileResult
     }
 
-    fun compile(node: HtmlBlock, identity: RenderIdentity): InternalRenderBlockModel? {
+    fun compile(node: HtmlBlock, identity: RenderIdentity, allowDisclosure: Boolean = false): InternalRenderBlockModel? {
         when (node.htmlType) {
             RAW_HTML_BLOCK_TYPE,
             HTML_COMMENT_TYPE,
@@ -95,6 +96,10 @@ internal object HtmlBlockModelCompiler {
             else -> return null
         }
         val tokens = HtmlFragmentTokenizer.tokenize(node.literal) ?: return null
+        if (allowDisclosure && node.htmlType == COMMONMARK_BLOCK_TAG_TYPE) {
+            val first = tokens.firstOrNull { !it.isDisclosureWhitespace() } as? HtmlFragmentToken.Tag
+            if (first?.tag?.name == "details") return compileDisclosure(node.literal, tokens, first, identity)
+        }
         val tree = buildTree(tokens) ?: return null
         val children = compileFlow(
             nodes = tree,
@@ -102,6 +107,47 @@ internal object HtmlBlockModelCompiler {
             parentIdentity = identity,
         ) ?: return null
         return HtmlContainerBlockModel(identity = identity, children = children)
+    }
+
+    private fun compileDisclosure(
+        source: String,
+        tokens: List<HtmlFragmentToken>,
+        first: HtmlFragmentToken.Tag,
+        identity: RenderIdentity,
+    ): InternalRenderBlockModel? {
+        val start = tokens.indexOfFirst { it === first }
+        val end = tokens.indexOfLast { !it.isDisclosureWhitespace() }
+        if (first.tag.kind == HtmlTagKind.CLOSING) {
+            return if (start == end) HtmlBlockModel(identity, source, disclosureEnd = true) else null
+        }
+        if (first.tag.kind != HtmlTagKind.OPENING || first.tag.attributes.keys.any { it != "open" }) return null
+        val closing = tokens[end] as? HtmlFragmentToken.Tag
+        val complete = closing?.tag?.kind == HtmlTagKind.CLOSING && closing.tag.name == "details"
+        val nodes = buildTree(tokens.subList(start + 1, if (complete) end else tokens.size)) ?: return null
+        val firstChild = nodes.indexOfFirst { !it.isBlankOrHiddenComment() }
+        val summaryElement = (nodes.getOrNull(firstChild) as? FragmentElement)?.takeIf { it.tag.name == "summary" }
+        if (summaryElement?.tag?.attributes?.isNotEmpty() == true) return null
+        val summaryNodes = summaryElement?.children ?: listOf(FragmentText("Details"))
+        val summaryIdentity = derivedIdentity(identity, "html-summary", 0, summaryNodes.sourceRevision())
+        val summary = HtmlParagraphBlockModel(
+            summaryIdentity,
+            compileSafeInline(summaryNodes, summaryIdentity) ?: return null,
+            BlockTextAlignment.INHERIT,
+        )
+        val remainder = if (summaryElement == null) nodes else nodes.subList(firstChild + 1, nodes.size)
+        val initiallyOpen = first.tag.attributes.containsKey("open")
+        if (!complete) {
+            if (remainder.any { !it.isBlankOrHiddenComment() }) return null
+            val opener = HtmlContainerBlockModel(identity, listOf(summary), disclosureOpen = initiallyOpen)
+            return HtmlBlockModel(identity, source, disclosureStart = opener)
+        }
+        val children = compileFlow(remainder, BlockTextAlignment.INHERIT, identity) ?: return null
+        return HtmlContainerBlockModel(identity, (listOf(summary) + children).renderSnapshotList(), initiallyOpen)
+    }
+
+    private fun HtmlFragmentToken.isDisclosureWhitespace(): Boolean = when (this) {
+        is HtmlFragmentToken.Text -> literal.isBlank()
+        is HtmlFragmentToken.Tag -> tag.kind == HtmlTagKind.COMMENT
     }
 
     private fun buildTree(tokens: List<HtmlFragmentToken>): List<FragmentNode>? {

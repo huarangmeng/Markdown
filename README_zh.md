@@ -652,6 +652,7 @@ Markdown(markdown = text, state = state, components = MarkdownComponents(
 - `<table>` 支持直接包含 `<tr>`，或使用 `<thead>` 和 `<tbody>` 分组。`<thead>` 内的单元格使用 `<th>`，其他行可以混用 `<th>` 和 `<td>`。单元格可包含安全行内标签，并用 `colspan` 横向合并 1～1000 列。按合并后的跨度计，各行须覆盖相同列数。含 `rowspan`、表格标题或其他未知属性的片段保留源码。
 - `<figure>` 支持一个安全 `<img>`，图片之后可以跟一个纯文本 `<figcaption>`。图片的 `alt` 和 `title` 分别用于替代文本和图片标题。
 - `<dl>` 支持由 `<dt>` 和 `<dd>` 组成的术语列表。术语可包含安全行内标签，说明可包含安全块级片段。
+- 顶层独立的 `<details>` 可以用 `<summary>` 显示可点击的摘要，并在点击时展开或收起正文。摘要可包含安全行内标签。加上 `open` 可默认展开。正文既可以是同一 HTML 片段中的安全标签，也可以用空行隔开，写成普通 Markdown，最后单独一行写 `</details>`。
 
 Compose 按 CommonMark HTML 块类型分流。类型 2 注释可隐藏，类型 6/7 的安全片段可映射，
 类型 1 中安全的 `pre` 代码片段可映射，其他类型 1 以及类型 3/4/5 保持原文。格式错误、

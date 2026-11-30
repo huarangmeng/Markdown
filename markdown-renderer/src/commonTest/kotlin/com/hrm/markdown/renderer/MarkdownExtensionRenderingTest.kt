@@ -184,6 +184,34 @@ class MarkdownExtensionRenderingTest {
     }
 
     @Test
+    fun should_expand_and_collapse_html_details_without_reserving_hidden_body_height() {
+        for (scroll in listOf(false, true)) runComposeUiTest {
+            val document = MarkdownParser().parse("""
+            <details><summary>Show details</summary>
+
+            **Disclosure body**
+
+            </details>
+
+            Following content
+            """.trimIndent())
+            setContent { Markdown(document, enableScroll = scroll) }
+
+            val button = onNode(hasContentDescription("Show details") and hasClickAction())
+            val body = onNodeWithText("Disclosure body", useUnmergedTree = true)
+            val tail = onNodeWithText("Following content", useUnmergedTree = true)
+            body.assertDoesNotExist()
+            val collapsedTop = tail.fetchSemanticsNode().boundsInRoot.top
+            button.performClick()
+            body.assertIsDisplayed()
+            assertTrue(tail.fetchSemanticsNode().boundsInRoot.top > collapsedTop)
+            button.performClick()
+            body.assertDoesNotExist()
+            assertEquals(collapsedTop, tail.fetchSemanticsNode().boundsInRoot.top, 1f)
+        }
+    }
+
+    @Test
     fun should_render_html_table_cells_and_definition_list_in_markdown() = runComposeUiTest {
         val document = MarkdownParser().parse("""
             <table><tr><th colspan="2">Column</th></tr><tr><td><strong>Cell value</strong></td><td>Other value</td></tr></table>

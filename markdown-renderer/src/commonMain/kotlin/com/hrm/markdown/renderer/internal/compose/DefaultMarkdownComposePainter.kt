@@ -1,10 +1,13 @@
 package com.hrm.markdown.renderer.internal.compose
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -18,7 +21,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.LayoutDirection
 import com.hrm.markdown.renderer.LocalMarkdownDirectiveRegistry
 import com.hrm.markdown.renderer.LocalMarkdownStyle
 import com.hrm.markdown.renderer.LocalMarkdownTextSearchState
@@ -98,6 +108,7 @@ import com.hrm.markdown.renderer.internal.layout.model.LayoutTableBlockModel
 import com.hrm.markdown.renderer.internal.layout.model.LayoutTocBlockModel
 import com.hrm.markdown.renderer.internal.layout.model.LayoutWidgetBlockModel
 import com.hrm.markdown.renderer.internal.selection.LocalMarkdownSelectionController
+import com.hrm.markdown.renderer.internal.selection.plainText
 import com.hrm.markdown.renderer.internal.selection.selectableBlock
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -459,11 +470,41 @@ private fun PaintRenderBlock(block: LayoutRenderBlockModel) {
 
         is HtmlContainerBlockModel -> {
             if (block.children.isNotEmpty()) {
+                val open = renderBlock.disclosureOpen
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(LocalMarkdownStyle.current.layout.blockSpacing),
                 ) {
-                    PaintLayoutBlockChildren(block.children)
+                    if (open == null) {
+                        PaintLayoutBlockChildren(block.children)
+                    } else {
+                        val toggle = LocalDisclosureToggle.current
+                        val summary = renderBlock.children.first() as HtmlParagraphBlockModel
+                        val label = remember(summary.inline) { summary.inline.plainText().ifBlank { "Details" } }
+                        val marker = when {
+                            open -> "▾"
+                            LocalLayoutDirection.current == LayoutDirection.Rtl -> "◂"
+                            else -> "▸"
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .clickable(enabled = toggle != null, role = Role.Button) {
+                                    toggle?.invoke(renderBlock.identity.stableId, !open)
+                                }
+                                .semantics {
+                                    contentDescription = label
+                                    stateDescription = if (open) "Expanded" else "Collapsed"
+                                },
+                        ) {
+                            Text(
+                                text = marker,
+                                modifier = Modifier.width(LayoutTokens.DisclosureIndicatorWidth).clearAndSetSemantics {},
+                                style = LocalMarkdownStyle.current.bodyStyle,
+                            )
+                            Box(Modifier.weight(1f)) { PaintBlock(block.children.first()) }
+                        }
+                        PaintLayoutBlockChildren(block.children.subList(1, block.children.size))
+                    }
                 }
             }
         }

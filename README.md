@@ -664,6 +664,7 @@ physical directions, while `start`/`end` follow the current layout direction.
 - `<table>` accepts direct `<tr>` children or rows grouped in `<thead>` and `<tbody>`. The `<thead>` uses `<th>` cells, and other rows may mix `<th>` and `<td>`. Cells accept safe inline tags and a `colspan` of 1 to 1000. Each row must cover the same number of columns after counting spans. `rowspan`, table captions, and other unsupported attributes fall back to source.
 - `<figure>` accepts one safe `<img>` followed by an optional plain-text `<figcaption>`. The image keeps its own `alt` and `title` values.
 - `<dl>` accepts groups of `<dt>` terms and `<dd>` descriptions. Terms can contain safe inline tags, and descriptions can contain safe block fragments.
+- A standalone, top-level `<details>` uses `<summary>` as a clickable heading that expands or collapses the body. The summary accepts safe inline tags. Add `open` to start expanded. Put safe HTML in the same fragment, or leave blank lines around a Markdown body and put `</details>` on its own line.
 
 Compose handles fragments according to their CommonMark HTML block type. Comments (type 2) may be hidden, safe
 type 6/7 fragments may be mapped, and safe type 1 `pre` code fragments may be mapped;

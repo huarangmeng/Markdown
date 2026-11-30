@@ -118,11 +118,15 @@ data class AdmonitionBlockModel(
 data class HtmlBlockModel(
     override val identity: RenderIdentity,
     val html: String,
+    internal val disclosureStart: HtmlContainerBlockModel? = null,
+    internal val disclosureEnd: Boolean = false,
 ) : InternalRenderBlockModel
 
 data class HtmlContainerBlockModel(
     override val identity: RenderIdentity,
     val children: List<InternalRenderBlockModel>,
+    /** Present for a disclosure whose first child is its summary. */
+    internal val disclosureOpen: Boolean? = null,
 ) : InternalRenderBlockModel
 
 data class CustomContainerBlockModel(

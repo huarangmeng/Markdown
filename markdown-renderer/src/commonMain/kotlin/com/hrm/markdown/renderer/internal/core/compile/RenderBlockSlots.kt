@@ -1,5 +1,8 @@
 package com.hrm.markdown.renderer.internal.core.compile
 
+import com.hrm.markdown.renderer.internal.core.identity.renderIdentityFromValues
+import com.hrm.markdown.renderer.internal.core.model.HtmlBlockModel
+import com.hrm.markdown.renderer.internal.core.model.HtmlContainerBlockModel
 import com.hrm.markdown.renderer.internal.core.model.InternalRenderBlockModel
 
 /**
@@ -10,6 +13,9 @@ internal class RenderBlockSlots private constructor(private val root: SlotTree?)
     AbstractList<InternalRenderBlockModel>() {
     val slotCount: Int get() = root.slotCount
     override val size: Int get() = root.renderCount
+    val hasDisclosures: Boolean get() = hasDisclosurePair || (disclosureKinds and COMPLETE_DISCLOSURE) != 0
+    private val disclosureKinds: Int get() = root?.disclosureKinds ?: 0
+    private val hasDisclosurePair: Boolean get() = (disclosureKinds and DISCLOSURE_PAIR) == DISCLOSURE_PAIR
 
     override fun get(index: Int): InternalRenderBlockModel {
         checkElementIndex(index)
@@ -66,6 +72,32 @@ internal class RenderBlockSlots private constructor(private val root: SlotTree?)
         return RenderBlockSlots(join(join(prefix, build(inserted, 0, inserted.size)), suffix))
     }
 
+    fun groupDisclosures(): List<InternalRenderBlockModel> {
+        if (!hasDisclosurePair) return this
+        val grouped = mutableListOf<InternalRenderBlockModel>()
+        val pending = ArrayDeque<PendingDisclosure>()
+        for (block in this) {
+            val raw = block as? HtmlBlockModel
+            val opener = raw?.disclosureStart
+            when {
+                opener != null -> pending.addLast(PendingDisclosure(raw, opener))
+                raw?.disclosureEnd == true && pending.isNotEmpty() -> {
+                    val disclosure = pending.removeLast().complete()
+                    (pending.lastOrNull()?.children ?: grouped).add(disclosure)
+                }
+                else -> (pending.lastOrNull()?.children ?: grouped).add(block)
+            }
+        }
+        // An incomplete streamed disclosure keeps its opener and all following blocks visible.
+        while (pending.isNotEmpty()) {
+            val unfinished = pending.removeLast()
+            val output = pending.lastOrNull()?.children ?: grouped
+            output.add(unfinished.raw)
+            output.addAll(unfinished.children)
+        }
+        return grouped.renderSnapshotList()
+    }
+
     private fun checkElementIndex(index: Int) {
         if (index < 0 || index >= size) throw IndexOutOfBoundsException("index=$index, size=$size")
     }
@@ -76,22 +108,52 @@ internal class RenderBlockSlots private constructor(private val root: SlotTree?)
     }
 }
 
+private class PendingDisclosure(val raw: HtmlBlockModel, val opener: HtmlContainerBlockModel) {
+    val children = mutableListOf<InternalRenderBlockModel>()
+
+    fun complete(): HtmlContainerBlockModel {
+        val revision = children.fold(opener.identity.contentRevision) { current, child ->
+            renderIdentityFromValues(current, child.identity.stableId, child.identity.contentRevision)
+        }
+        return opener.copy(
+            identity = opener.identity.copy(contentRevision = revision, layoutRevision = revision),
+            children = (opener.children + children).renderSnapshotList(),
+        )
+    }
+}
+
+private const val DISCLOSURE_START = 1
+private const val DISCLOSURE_END = 2
+private const val DISCLOSURE_PAIR = DISCLOSURE_START + DISCLOSURE_END
+private const val COMPLETE_DISCLOSURE = 4
+
 private sealed interface SlotTree {
     val height: Int
     val slotCount: Int
     val renderCount: Int
+    val disclosureKinds: Int
 }
 
 private class SlotLeaf(val model: InternalRenderBlockModel?) : SlotTree {
     override val height: Int get() = 1
     override val slotCount: Int get() = 1
     override val renderCount: Int get() = if (model == null) 0 else 1
+    override val disclosureKinds: Int get() = when (model) {
+        is HtmlBlockModel -> when {
+            model.disclosureStart != null -> DISCLOSURE_START
+            model.disclosureEnd -> DISCLOSURE_END
+            else -> 0
+        }
+        is HtmlContainerBlockModel -> if (model.disclosureOpen != null) COMPLETE_DISCLOSURE else 0
+        else -> 0
+    }
 }
 
 private class SlotBranch(val left: SlotTree, val right: SlotTree) : SlotTree {
     override val height: Int = maxOf(left.height, right.height) + 1
     override val slotCount: Int = left.slotCount + right.slotCount
     override val renderCount: Int = left.renderCount + right.renderCount
+    override val disclosureKinds: Int = left.disclosureKinds or right.disclosureKinds
 }
 
 private val SlotTree?.slotCount: Int get() = this?.slotCount ?: 0

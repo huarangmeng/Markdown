@@ -217,6 +217,25 @@ val html = HtmlRenderer.renderMarkdown("# Hello")
                 }
             ),
             PreviewItem(
+                id = "safe_html_disclosure",
+                title = "折叠内容",
+                content = {
+                    Markdown(
+                        markdown = """
+<details>
+<summary><strong>展开 Markdown 正文</strong></summary>
+
+- 折叠块可以包含普通 Markdown。
+- 这个列表会随摘要展开和收起。
+
+</details>
+
+<details open><summary>默认展开</summary><p>HTML 正文也可以放在折叠块里。</p></details>
+                        """.trimIndent()
+                    )
+                }
+            ),
+            PreviewItem(
                 id = "safe_html_lists_and_fallback",
                 title = "有序列表",
                 content = {

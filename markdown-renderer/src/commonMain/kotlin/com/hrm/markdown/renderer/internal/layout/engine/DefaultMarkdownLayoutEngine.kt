@@ -7,6 +7,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.LayoutDirection
 import com.hrm.markdown.parser.ast.Table
 import com.hrm.markdown.renderer.internal.core.identity.RenderIdentity
 import com.hrm.markdown.renderer.internal.core.identity.renderIdentityFromText
@@ -260,15 +261,11 @@ private fun layoutBlockInternal(
             environment
         )
 
-        is HtmlContainerBlockModel -> layoutContainerBlock(
-            block,
-            block.children,
-            left,
-            top,
-            width,
-            insets,
-            environment,
-        )
+        is HtmlContainerBlockModel -> if (block.disclosureOpen == null) {
+            layoutContainerBlock(block, block.children, left, top, width, insets, environment)
+        } else {
+            layoutHtmlDisclosure(block, left, top, width, insets, environment)
+        }
 
         is ColumnsLayoutBlockModel -> {
             val spacing = with(environment.density) { LayoutTokens.ColumnsSpacing.toPx() }
@@ -531,6 +528,28 @@ private fun layoutContainerBlock(
     )
     val contentHeight = (bottom - contentTop).coerceAtLeast(0f) + headerHeight
     return layoutRenderBlock(block, left, top, width, insets, contentHeight, childLayouts)
+}
+
+private fun layoutHtmlDisclosure(
+    block: HtmlContainerBlockModel,
+    left: Float,
+    top: Float,
+    width: Float,
+    insets: LayoutInsets,
+    environment: LayoutEnvironment,
+): LayoutRenderBlockModel {
+    val contentLeft = left + insets.left
+    val contentTop = top + insets.top
+    val contentWidth = (width - insets.left - insets.right).coerceAtLeast(0f)
+    val indicatorWidth = with(environment.density) { LayoutTokens.DisclosureIndicatorWidth.toPx() }
+        .coerceAtMost(contentWidth)
+    val summaryLeft = if (environment.layoutDirection == LayoutDirection.Ltr) contentLeft + indicatorWidth else contentLeft
+    val summary = layoutBlockInternal(block.children.first(), summaryLeft, contentTop, contentWidth - indicatorWidth, environment)
+    val body = block.children.subList(1, block.children.size)
+    val summaryBottom = summary.frame.top + summary.frame.height
+    val bodyTop = if (body.isEmpty()) summaryBottom else summaryBottom + environment.blockSpacing
+    val (bodyLayouts, bottom) = layoutBlocks(body, contentLeft, bodyTop, contentWidth, environment)
+    return layoutRenderBlock(block, left, top, width, insets, bottom - contentTop, listOf(summary) + bodyLayouts)
 }
 
 private fun layoutFootnoteBlock(
