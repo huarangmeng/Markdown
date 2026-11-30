@@ -621,6 +621,44 @@ Markdown(markdown = text, state = state, components = MarkdownComponents(
 
 </details>
 
+<a name="compose-安全-html"></a>
+
+<details>
+<summary><b>🌐 Compose 安全 HTML</b></summary>
+
+`Markdown()` 无需 WebView，即可跨平台渲染一组安全的 HTML 子集：
+
+```markdown
+普通文本与 <strong>粗体</strong>、<em>斜体</em>、
+<span style="color:red">样式文本</span>、<a href="https://example.com">链接</a> 混排。<br>
+下一行还可以包含 <img src="https://example.com/icon.png" alt="图标">。
+```
+
+当前支持 `strong`/`b`、`em`/`i`、`del`/`s`/`strike`、`mark`、`sup`、`sub`、
+`ins`、`u`、`code`、`kbd`、`span`、`a`、`br` 和 `img`。行内 HTML 注释不显示；
+格式标签及 `br` 不接受属性，`span` 只接受能够完整映射的 `style`/`class`，`a` 只接受
+`href`，`img` 只接受 `src`、`alt`、`title`、`width` 和 `height`。`span` 的 CSS 仅支持
+文字/背景颜色、字重、字形、下划线和删除线。未知属性、未知 CSS、危险 URL、错配或
+未闭合标签都会保留源码，不会忽略一部分后继续渲染，也不会静默丢失内容。
+
+块级安全片段支持 `p`、`div`、`center`、`article`、`section`、`main`、`header`、
+`footer`，`h1`-`h6`、`blockquote`、`hr`、安全的 `pre`/`code` 代码块，以及安全的
+`ul`/`ol`/`li` 列表结构。容器内可以使用上述安全行内标签，并通过 `align` 或受限的
+`style="text-align:..."` 设置 `left`、`start`、`center`、`right` 或 `end`；`ol`
+接受整数 `start` 属性，`ul` 和 `li` 不接受属性。`pre` 可直接包含文本，或包含单个
+`code` 子元素；`code` 仅接受 `class="language-..."` 或 `class="lang-..."` 声明语言。
+其中 `left`/`right` 是物理方向，`start`/`end` 跟随当前布局方向。Compose 会按
+CommonMark HTML 块类型明确分流：类型 2 注释可隐藏，类型 6/7 的安全片段可映射，
+类型 1 中安全的 `pre` 代码片段可映射，其他类型 1 以及类型 3/4/5 保持原文。格式错误、
+未知属性，或表格、表单、脚本、任意 CSS 等未支持结构，都会原子地回退为可见的原始
+HTML，不进行半截渲染。
+
+按照 CommonMark 规则，块级标签必须独占行首。`文本 <p>块</p> 文本` 不是合法的块级
+写法，会保留为行内源码；应将 `p` 独立成行。通过 `MarkdownHtml.render`
+导出 HTML 时，原始 HTML 仍会继续透传。
+
+</details>
+
 ---
 
 ## 🔍 内置语法诊断
@@ -723,39 +761,6 @@ Markdown(markdown = input, parserConfig = config)
 `BlockPostProcessor` 处理独立块：修改后返回原块、返回替换块，或返回 `null` 删除该块。
 依赖全文的转换使用 `PostProcessor`。内容变化时，组件会自动应用这些转换。
 配置与扩展行为不变时，复用已有实例即可。
-
-### Compose 安全 HTML
-
-`Markdown()` 无需 WebView，即可跨平台渲染一组安全的 HTML 子集：
-
-```markdown
-普通文本与 <strong>粗体</strong>、<em>斜体</em>、
-<span style="color:red">样式文本</span>、<a href="https://example.com">链接</a> 混排。<br>
-下一行还可以包含 <img src="https://example.com/icon.png" alt="图标">。
-```
-
-当前支持 `strong`/`b`、`em`/`i`、`del`/`s`/`strike`、`mark`、`sup`、`sub`、
-`ins`、`u`、`code`、`kbd`、`span`、`a`、`br` 和 `img`。行内 HTML 注释不显示；
-格式标签及 `br` 不接受属性，`span` 只接受能够完整映射的 `style`/`class`，`a` 只接受
-`href`，`img` 只接受 `src`、`alt`、`title`、`width` 和 `height`。`span` 的 CSS 仅支持
-文字/背景颜色、字重、字形、下划线和删除线。未知属性、未知 CSS、危险 URL、错配或
-未闭合标签都会保留源码，不会忽略一部分后继续渲染，也不会静默丢失内容。
-
-块级安全片段支持 `p`、`div`、`center`、`article`、`section`、`main`、`header`、
-`footer`，`h1`-`h6`、`blockquote`、`hr`、安全的 `pre`/`code` 代码块，以及安全的
-`ul`/`ol`/`li` 列表结构。容器内可以使用上述安全行内标签，并通过 `align` 或受限的
-`style="text-align:..."` 设置 `left`、`start`、`center`、`right` 或 `end`；`ol`
-接受整数 `start` 属性，`ul` 和 `li` 不接受属性。`pre` 可直接包含文本，或包含单个
-`code` 子元素；`code` 仅接受 `class="language-..."` 或 `class="lang-..."` 声明语言。
-其中 `left`/`right` 是物理方向，`start`/`end` 跟随当前布局方向。Compose 会按
-CommonMark HTML 块类型明确分流：类型 2 注释可隐藏，类型 6/7 的安全片段可映射，
-类型 1 中安全的 `pre` 代码片段可映射，其他类型 1 以及类型 3/4/5 保持原文。格式错误、
-未知属性，或表格、表单、脚本、任意 CSS 等未支持结构，都会原子地回退为可见的原始
-HTML，不进行半截渲染。
-
-按照 CommonMark 规则，块级标签必须独占行首。`文本 <p>块</p> 文本` 不是合法的块级
-写法，会保留为行内源码；应将 `p` 独立成行。通过 `MarkdownHtml.render`
-导出 HTML 时，原始 HTML 仍会继续透传。
 
 ---
 

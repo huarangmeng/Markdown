@@ -630,6 +630,48 @@ Use `rememberMarkdownState()` to control scrolling and clear selection. Block in
 
 </details>
 
+<a name="safe-html-in-compose"></a>
+
+<details>
+<summary><b>🌐 Safe HTML in Compose</b></summary>
+
+`Markdown()` renders a safe, cross-platform subset of HTML without a WebView:
+
+```markdown
+Text with <strong>bold</strong>, <em>italic</em>,
+<span style="color:red">styled text</span>, and <a href="https://example.com">a link</a>.<br>
+The next line can also contain an <img src="https://example.com/icon.png" alt="icon">.
+```
+
+Supported semantic tags are `strong`/`b`, `em`/`i`, `del`/`s`/`strike`, `mark`,
+`sup`, `sub`, `ins`, `u`, `code`, `kbd`, `span`, `a`, `br`, and `img`. Inline HTML
+comments are hidden. Formatting tags and `br` accept no attributes; `span` accepts only
+fully supported `style`/`class` values; `a` accepts only `href`; and `img` accepts only
+`src`, `alt`, `title`, `width`, and `height`. Supported `span` CSS is limited to colors,
+background colors, font weight/style, and underline/line-through. Any unknown attribute,
+CSS declaration, unsafe URL, mismatched tag, or unclosed tag causes that HTML source to
+remain visible instead of being partially rendered or silently losing content.
+
+Safe block fragments are supported for `p`, `div`, `center`, `article`, `section`, `main`,
+`header`, `footer`, `h1`-`h6`, `blockquote`, `hr`, safe `pre`/`code` code blocks, and safe
+`ul`/`ol`/`li` list structures. Containers can contain the safe inline tags above and use
+`align` or the limited `style="text-align:..."` form with `left`, `start`, `center`,
+`right`, or `end`. `ol` accepts an integer `start` attribute; `ul` and `li` accept no
+attributes. `pre` can contain text directly or a single `code` child; `code` accepts only
+`class="language-..."` or `class="lang-..."` to declare a language. `left`/`right` remain
+physical directions, while `start`/`end` follow the current layout direction. Compose
+routing is explicit by CommonMark HTML block type: comments (type 2) may be hidden, safe
+type 6/7 fragments may be mapped, and safe type 1 `pre` code fragments may be mapped;
+other type 1 fragments and types 3/4/5 stay raw. Malformed fragments, unknown attributes,
+or unsupported structures such as tables, forms, scripts, and arbitrary CSS fall back
+atomically to visible raw HTML.
+
+A block tag must start on its own line according to CommonMark rules. In particular,
+`text <p>block</p> text` is invalid block markup and remains inline source; put the `p` element
+on its own line. `MarkdownHtml.render` continues to pass raw HTML through when exporting HTML.
+
+</details>
+
 ---
 
 ## 🔍 Built-in Linting & Diagnostics
@@ -734,43 +776,6 @@ Markdown(markdown = input, parserConfig = config)
 a replacement block, or `null` to remove it. Use `PostProcessor` for changes that depend on the whole
 document. The component applies these transformations automatically when content changes.
 Reuse configurations and extension instances while their behavior remains unchanged.
-
-### Safe HTML in Compose
-
-`Markdown()` renders a safe, cross-platform subset of HTML without a WebView:
-
-```markdown
-Text with <strong>bold</strong>, <em>italic</em>,
-<span style="color:red">styled text</span>, and <a href="https://example.com">a link</a>.<br>
-The next line can also contain an <img src="https://example.com/icon.png" alt="icon">.
-```
-
-Supported semantic tags are `strong`/`b`, `em`/`i`, `del`/`s`/`strike`, `mark`,
-`sup`, `sub`, `ins`, `u`, `code`, `kbd`, `span`, `a`, `br`, and `img`. Inline HTML
-comments are hidden. Formatting tags and `br` accept no attributes; `span` accepts only
-fully supported `style`/`class` values; `a` accepts only `href`; and `img` accepts only
-`src`, `alt`, `title`, `width`, and `height`. Supported `span` CSS is limited to colors,
-background colors, font weight/style, and underline/line-through. Any unknown attribute,
-CSS declaration, unsafe URL, mismatched tag, or unclosed tag causes that HTML source to
-remain visible instead of being partially rendered or silently losing content.
-
-Safe block fragments are supported for `p`, `div`, `center`, `article`, `section`, `main`,
-`header`, `footer`, `h1`-`h6`, `blockquote`, `hr`, safe `pre`/`code` code blocks, and safe
-`ul`/`ol`/`li` list structures. Containers can contain the safe inline tags above and use
-`align` or the limited `style="text-align:..."` form with `left`, `start`, `center`,
-`right`, or `end`. `ol` accepts an integer `start` attribute; `ul` and `li` accept no
-attributes. `pre` can contain text directly or a single `code` child; `code` accepts only
-`class="language-..."` or `class="lang-..."` to declare a language. `left`/`right` remain
-physical directions, while `start`/`end` follow the current layout direction. Compose
-routing is explicit by CommonMark HTML block type: comments (type 2) may be hidden, safe
-type 6/7 fragments may be mapped, and safe type 1 `pre` code fragments may be mapped;
-other type 1 fragments and types 3/4/5 stay raw. Malformed fragments, unknown attributes,
-or unsupported structures such as tables, forms, scripts, and arbitrary CSS fall back
-atomically to visible raw HTML.
-
-A block tag must start on its own line according to CommonMark rules. In particular,
-`text <p>block</p> text` is invalid block markup and remains inline source; put the `p` element
-on its own line. `MarkdownHtml.render` continues to pass raw HTML through when exporting HTML.
 
 ---
 
