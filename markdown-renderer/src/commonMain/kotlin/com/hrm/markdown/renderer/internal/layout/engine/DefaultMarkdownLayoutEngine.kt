@@ -628,7 +628,7 @@ private fun layoutInlineBlock(
         insets = insets,
         theme = environment.markdownTheme,
         directiveRegistry = environment.directiveRegistry,
-        latexMeasurer = environment.latexMeasurer,
+        widgetRenderers = environment.widgetRenderers,
         density = environment.density,
         textMeasurer = environment.textMeasurer,
         inlineLayoutRuntime = environment.inlineLayoutRuntime,
@@ -1031,6 +1031,7 @@ private fun layoutWidgetBlock(
     environment: LayoutEnvironment,
 ): LayoutWidgetBlockModel {
     val measurement = measureBlockWidget(
+        block = block,
         widget = widget,
         viewportWidthPx = (width - insets.left - insets.right).coerceAtLeast(0f),
         environment = environment,

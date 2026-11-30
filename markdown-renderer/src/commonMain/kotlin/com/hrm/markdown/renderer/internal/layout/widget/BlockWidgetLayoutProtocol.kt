@@ -1,44 +1,72 @@
 package com.hrm.markdown.renderer.internal.layout.widget
 
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import com.hrm.codehigh.renderer.measureCodeBlockSize
+import com.hrm.markdown.renderer.MarkdownCodeBlockInfo
+import com.hrm.markdown.renderer.block.CodeHighBlockBody
+import com.hrm.markdown.renderer.block.toRenderRequest
+import com.hrm.markdown.renderer.prepareMathBlock
 import com.hrm.markdown.renderer.internal.core.model.BlockWidgetModel
+import com.hrm.markdown.renderer.internal.core.model.CodeBlockModel
 import com.hrm.markdown.renderer.internal.core.model.CodeBlockWidgetModel
+import com.hrm.markdown.renderer.internal.core.model.InternalRenderBlockModel
 import com.hrm.markdown.renderer.internal.core.model.DiagramBlockWidgetModel
 import com.hrm.markdown.renderer.internal.core.model.MathBlockWidgetModel
 import com.hrm.markdown.renderer.internal.layout.engine.LayoutEnvironment
-import com.hrm.markdown.renderer.internal.layout.engine.lineHeightPx
 import com.hrm.markdown.renderer.internal.layout.model.BlockWidgetMeasurement
 import kotlin.math.max
 
 internal fun measureBlockWidget(
+    block: InternalRenderBlockModel,
     widget: BlockWidgetModel,
     viewportWidthPx: Float,
     environment: LayoutEnvironment,
 ): BlockWidgetMeasurement {
     return when (widget) {
-        is CodeBlockWidgetModel -> measureCodeWidget(widget, viewportWidthPx, environment)
+        is CodeBlockWidgetModel -> measureCodeWidget(block as CodeBlockModel, viewportWidthPx, environment)
         is MathBlockWidgetModel -> measureMathWidget(widget, viewportWidthPx, environment)
         is DiagramBlockWidgetModel -> measureDiagramWidget(widget, viewportWidthPx, environment)
     }
 }
 
 private fun measureCodeWidget(
-    widget: CodeBlockWidgetModel,
+    block: CodeBlockModel,
     viewportWidthPx: Float,
     environment: LayoutEnvironment,
 ): BlockWidgetMeasurement {
-    val dimensions = com.hrm.codehigh.renderer.measureCodeBlockSize(
-        code = widget.code,
-        language = widget.language,
-        title = widget.title.orEmpty(),
-        typography = environment.markdownTheme.codeTypography,
-        layout = environment.markdownTheme.codeLayout,
-        density = environment.density,
-        textMeasurer = environment.textMeasurer,
+    val info = MarkdownCodeBlockInfo(block.code, block.language, block.title)
+    val theme = environment.markdownTheme
+    val prepared = environment.widgetRenderers.codeBlock?.prepare(
+        info.toRenderRequest(
+            showLineNumbers = block.showLineNumbers,
+            startLine = block.startLine,
+            highlightedLines = block.highlightedLines,
+            isStreaming = environment.isStreaming,
+            theme = theme,
+            density = environment.density,
+            layoutDirection = environment.layoutDirection,
+            maxWidthPx = viewportWidthPx,
+        ),
+    )?.toPreparedWidget() ?: run {
+        val dimensions = measureCodeBlockSize(
+            code = block.code,
+            language = block.language,
+            title = block.title.orEmpty(),
+            typography = theme.codeTypography,
+            layout = theme.codeLayout,
+            density = environment.density,
+            textMeasurer = environment.textMeasurer,
+        )
+        PreparedWidget(viewportWidthPx, dimensions.height) {
+            CodeHighBlockBody(info, block.showLineNumbers, block.startLine, block.highlightedLines)
+        }
+    }
+    return BlockWidgetMeasurement(
+        widthPx = max(viewportWidthPx, prepared.widthPx),
+        heightPx = prepared.heightPx,
+        scrollableHorizontally = prepared.widthPx > viewportWidthPx,
+        prepared = prepared,
     )
-    return BlockWidgetMeasurement(widthPx = viewportWidthPx, heightPx = dimensions.height, scrollableHorizontally = true)
 }
 
 private fun measureMathWidget(
@@ -46,17 +74,22 @@ private fun measureMathWidget(
     viewportWidthPx: Float,
     environment: LayoutEnvironment,
 ): BlockWidgetMeasurement {
-    val config = environment.latexConfig
-    val dimensions = environment.latexMeasurer.measure(widget.latex.trim())
     val padding = with(environment.density) { environment.markdownTheme.layout.blockPadding.toPx() }
-    val contentHeight = dimensions?.heightPx ?: environment.lineHeightPx(
-        TextStyle(fontSize = config.fontSize)
+    val content = environment.widgetRenderers.prepareMathBlock(
+        expression = widget.latex,
+        style = environment.markdownTheme.bodyStyle,
+        density = environment.density,
+        layoutDirection = environment.layoutDirection,
+        maxWidthPx = (viewportWidthPx - padding * 2f).coerceAtLeast(0f),
+        textMeasurer = environment.textMeasurer,
     )
-    val contentWidth = dimensions?.widthPx ?: 0f
+    val paddedWidth = content.widthPx + padding * 2f
     return BlockWidgetMeasurement(
-        widthPx = max(viewportWidthPx, contentWidth + padding * 2f),
-        heightPx = contentHeight + padding * 2f,
-        scrollableHorizontally = contentWidth + padding * 2f > viewportWidthPx,
+        widthPx = max(viewportWidthPx, paddedWidth),
+        heightPx = content.heightPx + padding * 2f,
+        baselinePx = content.baselinePx?.plus(padding),
+        scrollableHorizontally = paddedWidth > viewportWidthPx,
+        prepared = content,
     )
 }
 

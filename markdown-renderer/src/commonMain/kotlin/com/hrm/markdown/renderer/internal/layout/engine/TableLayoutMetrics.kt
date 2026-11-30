@@ -48,7 +48,8 @@ internal fun LayoutEnvironment.computeTableColumnWidths(
                 directiveRegistry = directiveRegistry,
                 onLinkClick = onLinkClick,
                 onFootnoteClick = onFootnoteClick,
-                latexMeasurer = latexMeasurer,
+                widgetRenderers = widgetRenderers,
+                layoutDirection = layoutDirection,
                 density = density,
                 textMeasurer = textMeasurer,
             ).flowInput

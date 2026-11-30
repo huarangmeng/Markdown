@@ -1,25 +1,24 @@
 package com.hrm.markdown.renderer.inline
 
-import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Density
 import com.hrm.markdown.renderer.internal.core.model.DirectiveInlineWidgetModel
 import com.hrm.markdown.renderer.internal.core.model.ImageWidgetModel
-import com.hrm.markdown.renderer.internal.core.model.InlineCodeWidgetModel
-import com.hrm.markdown.renderer.internal.core.model.InlineMathWidgetModel
 import com.hrm.markdown.renderer.internal.core.model.InlineWidgetModel
 import com.hrm.markdown.renderer.internal.core.model.RubyTextWidgetModel
 import com.hrm.markdown.renderer.internal.core.model.SpoilerWidgetModel
 import com.hrm.markdown.renderer.internal.layout.inline.InlineFlowSegment
+import com.hrm.markdown.renderer.internal.layout.inline.InlineWidgetConstraints
 import com.hrm.markdown.renderer.internal.layout.inline.InlinePlaceholderLayoutSpec
+import com.hrm.markdown.renderer.internal.layout.widget.PreparedWidget
 
 internal class InlineRenderBuildContext(
     val paintPayloads: MutableMap<InlinePlaceholderId, InlineWidgetPaintPayload> = linkedMapOf(),
     val flowSegments: MutableList<InlineFlowSegment>? = null,
+    val widgetConstraints: InlineWidgetConstraints = InlineWidgetConstraints.Unconstrained,
 ) {
     private var sourceCursor: Int = 0
 
@@ -77,26 +76,9 @@ internal class InlineRenderBuildContext(
 
     // Layout advances without advancing annotated text or the source cursor.
     fun emitEndMarkerWidget(id: InlinePlaceholderId, widthPx: Float, heightPx: Float, content: @Composable () -> Unit) {
-        val payload = inlineWidgetPaintPayload("", widthPx, heightPx, content)
+        val payload = inlineWidgetPaintPayload("", widthPx, heightPx, content = content)
         paintPayloads[id] = payload
         flowSegments?.add(InlineFlowSegment.InlineRun(id, payload.placeholder, sourceCursor, sourceCursor))
-    }
-
-    fun emitInlineCodeWidget(
-        builder: AnnotatedString.Builder,
-        widget: InlineCodeWidgetModel,
-        widthPx: Float,
-        heightPx: Float,
-        content: @Composable () -> Unit,
-    ) {
-        emitInlineWidget(
-            builder = builder,
-            widget = widget,
-            alternateText = widget.code,
-            widthPx = widthPx,
-            heightPx = heightPx,
-            content = content,
-        )
     }
 
     fun emitImageWidget(
@@ -116,22 +98,23 @@ internal class InlineRenderBuildContext(
         )
     }
 
-    fun emitInlineMathWidget(
+    fun emitPreparedWidget(
         builder: AnnotatedString.Builder,
-        widget: InlineMathWidgetModel,
-        inlineContent: InlineTextContent,
-        density: Density,
+        widget: InlineWidgetModel,
+        alternateText: String,
+        prepared: PreparedWidget,
     ) {
-        val placeholder = inlineContent.placeholder
-        emitInlineWidget(
+        emitWidgetPayload(
             builder = builder,
-            widget = widget,
-            alternateText = widget.latex,
-            widthPx = with(density) { placeholder.width.toPx() },
-            heightPx = with(density) { placeholder.height.toPx() },
-        ) {
-            inlineContent.children(widget.latex)
-        }
+            id = InlinePlaceholderId.from(widget),
+            payload = inlineWidgetPaintPayload(
+                alternateText = alternateText,
+                widthPx = prepared.widthPx,
+                heightPx = prepared.heightPx,
+                baselinePx = prepared.baselinePx,
+                content = prepared.content,
+            ),
+        )
     }
 
     fun emitSpoilerWidget(

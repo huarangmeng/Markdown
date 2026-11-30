@@ -8,7 +8,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import com.hrm.latex.renderer.measure.rememberLatexMeasurer
+import com.hrm.markdown.renderer.rememberMarkdownWidgetRenderers
 import com.hrm.markdown.parser.MarkdownParser
 import com.hrm.markdown.renderer.*
 import com.hrm.markdown.renderer.internal.MarkdownEngineHost
@@ -30,7 +30,7 @@ class MarkdownComponentsLayoutTest {
             val density = LocalDensity.current
             densityValue = density.density
             val textMeasurer = rememberTextMeasurer()
-            val latexMeasurer = rememberLatexMeasurer()
+            val widgetRenderers = rememberMarkdownWidgetRenderers()
             val host = remember { MarkdownEngineHost() }
             val facade = remember {
                 RendererFacadeState(ResolvedMarkdownStyle(), MarkdownRenderOptions.Default, MarkdownDirectiveRegistry.Empty, false)
@@ -53,12 +53,12 @@ class MarkdownComponentsLayoutTest {
                 """.trimIndent()), facade)
             }
             val registry = remember { DiagramHostRegistry() }
-            remember(density, textMeasurer, latexMeasurer) {
+            remember(density, textMeasurer, widgetRenderers) {
                 for (height in listOf(0.dp, 40.dp, 60.dp)) {
                     sessions += host.layoutSession(
                         document, facade, 320f,
                         density = density, textMeasurer = textMeasurer,
-                        latexMeasurer = latexMeasurer, diagramHostRegistry = registry,
+                        widgetRenderers = widgetRenderers, diagramHostRegistry = registry,
                         components = MarkdownComponents(
                             codeBlockHeader = MarkdownBlockSlot(height) {},
                             tableToolbar = MarkdownBlockSlot(20.dp) {},

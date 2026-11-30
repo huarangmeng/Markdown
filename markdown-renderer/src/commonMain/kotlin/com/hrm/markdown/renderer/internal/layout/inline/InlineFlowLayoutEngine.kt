@@ -86,18 +86,32 @@ internal fun computeInlineFlowLayout(
 
     fun flushLine(force: Boolean = false) {
         if (!force && currentItems.isEmpty()) return
-        val textItems = currentItems.filterIsInstance<LineItem.TextItem>()
-        val maxTextAscentPx = textItems.maxOfOrNull { it.baselinePx } ?: baseTextBaselinePx
-        val maxTextDescentPx = textItems.maxOfOrNull { it.heightPx - it.baselinePx }
-            ?: (baseTextHeightPx - baseTextBaselinePx)
-        val alignedTextHeightPx = maxTextAscentPx + maxTextDescentPx
-        val lineHeightPx = maxOf(baseLineHeightPx, maxItemHeight, alignedTextHeightPx)
-        val textLeadingPx = ((lineHeightPx - alignedTextHeightPx) / 2f).coerceAtLeast(0f)
+        var ascentPx = 0f
+        var descentPx = 0f
+        var hasText = false
+        for (item in currentItems) {
+            val baselinePx = when (item) {
+                is LineItem.TextItem -> {
+                    hasText = true
+                    item.baselinePx
+                }
+                is LineItem.InlineItem -> item.baselinePx
+            } ?: continue
+            ascentPx = maxOf(ascentPx, baselinePx)
+            descentPx = maxOf(descentPx, item.heightPx - baselinePx)
+        }
+        if (!hasText) {
+            ascentPx = maxOf(ascentPx, baseTextBaselinePx)
+            descentPx = maxOf(descentPx, baseTextHeightPx - baseTextBaselinePx)
+        }
+        val alignedHeightPx = ascentPx + descentPx
+        val lineHeightPx = maxOf(baseLineHeightPx, maxItemHeight, alignedHeightPx)
+        val textLeadingPx = ((lineHeightPx - alignedHeightPx) / 2f).coerceAtLeast(0f)
         lines += InlineFlowLine(
             textStyle = textStyle,
             lineWidthPx = currentWidth,
             lineHeightPx = lineHeightPx,
-            baselinePx = textLeadingPx + maxTextAscentPx,
+            baselinePx = textLeadingPx + ascentPx,
             textAlign = style.textAlign,
             items = currentItems.toList(),
         )
@@ -130,6 +144,7 @@ internal fun computeInlineFlowLayout(
                         sourceStart = token.sourceStart,
                         sourceEnd = token.sourceEnd,
                         naturalWidthPx = w,
+                        baselinePx = token.placeholder.baselinePx,
                     )
                 )
                 currentWidth += layoutWidthPx

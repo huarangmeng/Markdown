@@ -156,6 +156,56 @@ implementation(libs.markdown.renderer) {
 
 ## 🔌 Plugin Extensions
 
+### Replace the Compose formula renderer
+
+Register a `MarkdownMathRenderer` under `MarkdownRenderKeys.Math` using a directive plugin.
+
+```kotlin
+import com.hrm.markdown.renderer.MarkdownRenderKeys
+import com.hrm.markdown.runtime.MarkdownDirectivePlugin
+import com.hrm.markdown.runtime.MarkdownPluginRegistrar
+
+val formulaPlugin = object : MarkdownDirectivePlugin {
+    override val id = "app-math"
+
+    override fun registerReplacements(registrar: MarkdownPluginRegistrar) {
+        registrar.replace(MarkdownRenderKeys.Math, appMathRenderer)
+    }
+}
+
+Markdown(markdown = text, directivePlugins = listOf(formulaPlugin))
+```
+
+Implement `appMathRenderer.prepare(request)` to return a `MarkdownMeasuredContent` with pixel
+dimensions, an optional inline baseline, and a Composable that draws the same formula using the
+supplied modifier.
+The request contains the expression, inline or display mode, width constraint, density, direction,
+and text style. Positive infinity requests intrinsic measurement. Return null to show the original
+expression as text. Provide a new plugin instance when external font resources change.
+
+Copy and HTML export use the original expression. Plugins follow ascending priority, then ID, with
+the last replacement winning. The default renderer is KaTeX.
+
+### Replace Compose code rendering
+
+Register `MarkdownCodeBlockRenderer` and `MarkdownInlineCodeRenderer` using the same measured-content contract:
+
+```kotlin
+override fun registerReplacements(registrar: MarkdownPluginRegistrar) {
+    registrar.replace(MarkdownRenderKeys.CodeBlock, appCodeBlockRenderer)
+    registrar.replace(MarkdownRenderKeys.InlineCode, appInlineCodeRenderer)
+}
+```
+
+Register either capability independently. Each uses CodeHigh by default. A code-block request
+includes the language, title, line numbers, highlighted lines, and streaming state. Both requests
+include code, style, density, layout direction, and available width. Markdown handles overflow
+scrolling for oversized content, the external code-block header, and selection of the original code.
+The built-in CodeHigh renderer provides `onCodeTokenClick`. A custom renderer can handle
+interactions inside its own Compose content.
+
+### Add custom directive syntax
+
 Use `directivePlugins` to add custom syntax such as video embeds and render it with native Compose
 components. Plugins can also handle the standard `{% tag ... %}` directive syntax and HTML export.
 

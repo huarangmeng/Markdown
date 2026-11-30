@@ -19,7 +19,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.unit.dp
 import com.hrm.markdown.renderer.LocalMarkdownDirectiveRegistry
 import com.hrm.markdown.renderer.LocalMarkdownStyle
 import com.hrm.markdown.renderer.LocalMarkdownTextSearchState
@@ -593,11 +592,14 @@ private fun PaintWidgetBlock(
             startLine = (block.block as? CodeBlockModel)?.startLine ?: 1,
             highlightedLines = (block.block as? CodeBlockModel)?.highlightedLines ?: emptySet(),
             modifier = modifier,
+            prepared = block.measurement.prepared,
+            scrollPrepared = block.measurement.scrollableHorizontally,
         )
 
         is MathBlockWidgetModel -> MathBlockRenderer(
             latex = widget.latex,
             modifier = modifier,
+            prepared = block.measurement.prepared,
         )
 
         is DiagramBlockWidgetModel -> RenderDiagramBlockWidgetModel(

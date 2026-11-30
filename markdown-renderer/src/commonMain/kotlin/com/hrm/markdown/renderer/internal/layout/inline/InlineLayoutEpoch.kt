@@ -48,7 +48,7 @@ internal class InlineLayoutEpoch(
     private val densityBits: Int,
     private val fontScaleBits: Int,
     private val textMeasurerIdentity: ReferentialIdentity,
-    private val latexMeasurerIdentity: ReferentialIdentity,
+    private val widgetRenderersIdentity: ReferentialIdentity,
     private val onLinkClickIdentity: ReferentialIdentity,
     private val onFootnoteClickIdentity: ReferentialIdentity,
 ) {
@@ -63,7 +63,7 @@ internal class InlineLayoutEpoch(
             densityBits == other.densityBits &&
             fontScaleBits == other.fontScaleBits &&
             textMeasurerIdentity == other.textMeasurerIdentity &&
-            latexMeasurerIdentity == other.latexMeasurerIdentity &&
+            widgetRenderersIdentity == other.widgetRenderersIdentity &&
             onLinkClickIdentity == other.onLinkClickIdentity &&
             onFootnoteClickIdentity == other.onFootnoteClickIdentity
     }
@@ -77,7 +77,7 @@ internal class InlineLayoutEpoch(
         result = 31 * result + densityBits
         result = 31 * result + fontScaleBits
         result = 31 * result + textMeasurerIdentity.hashCode()
-        result = 31 * result + latexMeasurerIdentity.hashCode()
+        result = 31 * result + widgetRenderersIdentity.hashCode()
         result = 31 * result + onLinkClickIdentity.hashCode()
         return 31 * result + onFootnoteClickIdentity.hashCode()
     }

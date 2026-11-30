@@ -51,7 +51,8 @@ Benchmark commands and baseline maintenance live in [markdown-benchmark/AGENTS.m
 ### `markdown-runtime`
 
 - Entry points: `MarkdownDirectivePlugin`, `MarkdownDirectiveRegistry`, `MarkdownDirectivePipeline`
-- Owns directive input normalization and plugin registration
+- Owns directive input normalization and plugin registration. The registry resolves typed capability
+  replacements in plugin order and keeps them independent of the input pipeline identity.
 - Use this layer for external syntax -> directive transforms
 - Do not move Compose rendering concerns into this module
 
@@ -59,7 +60,12 @@ Benchmark commands and baseline maintenance live in [markdown-benchmark/AGENTS.m
 
 - Entry: `Markdown()` and `MarkdownHtml`; public settings use `MarkdownColors`, `MarkdownTypography`, `MarkdownLayout`, `MarkdownParserConfig`, `MarkdownState`, `MarkdownComponents`, and `MarkdownInteractions`
 - Owns block renderers, inline rendering, theme, image loading, HTML export
-- Compose-specific changes belong here, not in parser/runtime
+- Compose-specific changes belong here, not in parser/runtime. Publish renderer capability keys here
+  and register implementations via `MarkdownDirectivePlugin.registerReplacements`. Layout resolves
+  implementations without changing the parser publication or compiled IR. Use prepared widget
+  geometry and content together through measurement and painting. Keep renderer-specific request
+  types at the capability boundary. Resolve widget renderers once per document and preserve
+  existing CodeHigh and LaTeX behavior through their default adapters.
 - `Markdown(document = ...)` consumes current parser publications. Flavour transformations finish
   before publication; published ASTs reject external writes. Render compilation applies verified
   publication splices and retains immutable IR, with identities independent of source coordinates.

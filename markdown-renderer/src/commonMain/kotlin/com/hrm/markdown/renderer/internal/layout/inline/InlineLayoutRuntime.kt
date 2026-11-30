@@ -4,7 +4,8 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import com.hrm.latex.renderer.measure.LatexMeasurerState
+import androidx.compose.ui.unit.LayoutDirection
+import com.hrm.markdown.renderer.MarkdownWidgetRenderers
 import com.hrm.markdown.renderer.MarkdownRenderOptions
 import com.hrm.markdown.renderer.ResolvedMarkdownStyle
 import com.hrm.markdown.renderer.inline.InlineRenderResult
@@ -38,16 +39,24 @@ internal class InlineLayoutRuntime {
         directiveRegistry: MarkdownDirectiveRegistry,
         onLinkClick: ((String) -> Unit)?,
         onFootnoteClick: ((String) -> Unit)?,
-        latexMeasurer: LatexMeasurerState,
+        widgetRenderers: MarkdownWidgetRenderers,
         density: Density,
         textMeasurer: TextMeasurer,
+        maxWidthPx: Float = Float.POSITIVE_INFINITY,
+        layoutDirection: LayoutDirection = LayoutDirection.Ltr,
     ): InlineRenderResult {
         metrics.renderResultRequests++
+        val widgetConstraints = if (widgetRenderers.usesInlineConstraints) {
+            InlineWidgetConstraints(maxWidthPx.coerceAtLeast(0f), layoutDirection)
+        } else {
+            InlineWidgetConstraints.Unconstrained
+        }
         return renderResultCache.getOrPut(
             epoch = epoch,
             stableId = model.identity.stableId,
             contentRevision = model.identity.contentRevision,
             style = style,
+            widgetConstraints = widgetConstraints,
         ) {
             metrics.renderResultComputations++
             val result = buildInlineRenderResultFromModel(
@@ -57,9 +66,10 @@ internal class InlineLayoutRuntime {
                 directiveRegistry = directiveRegistry,
                 onLinkClick = onLinkClick,
                 onFootnoteClick = onFootnoteClick,
-                latexMeasurer = latexMeasurer,
+                widgetRenderers = widgetRenderers,
                 density = density,
                 textMeasurer = textMeasurer,
+                widgetConstraints = widgetConstraints,
             )
             metrics.inlineMathBuildRequests += result.inlineMathBuildRequests
             result
@@ -83,6 +93,7 @@ internal class InlineLayoutRuntime {
             widthPx = widthPx,
             maxLines = maxLines,
             style = style,
+            widgetConstraints = inlineResult.widgetConstraints,
         ) {
             metrics.flowLayoutComputations++
             computeInlineFlowLayout(
@@ -138,7 +149,7 @@ internal fun inlineLayoutEpoch(
     onFootnoteClick: ((String) -> Unit)?,
     density: Density,
     textMeasurer: TextMeasurer,
-    latexMeasurer: LatexMeasurerState,
+    widgetRenderers: MarkdownWidgetRenderers,
 ): InlineLayoutEpoch = InlineLayoutEpoch(
     themeIdentity = StructuralIdentity.of(theme),
     directiveRegistryIdentity = ReferentialIdentity.of(directiveRegistry),
@@ -146,7 +157,7 @@ internal fun inlineLayoutEpoch(
     densityBits = density.density.toBits(),
     fontScaleBits = density.fontScale.toBits(),
     textMeasurerIdentity = ReferentialIdentity.of(textMeasurer),
-    latexMeasurerIdentity = ReferentialIdentity.of(latexMeasurer),
+    widgetRenderersIdentity = ReferentialIdentity.of(widgetRenderers),
     onLinkClickIdentity = ReferentialIdentity.of(onLinkClick),
     onFootnoteClickIdentity = ReferentialIdentity.of(onFootnoteClick),
 )

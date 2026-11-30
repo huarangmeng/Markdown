@@ -2,6 +2,7 @@ package com.hrm.markdown.renderer.internal.layout.model
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import com.hrm.markdown.renderer.internal.layout.widget.PreparedWidget
 import com.hrm.markdown.renderer.inline.InlinePlaceholderId
 import com.hrm.markdown.renderer.inline.InlineWidgetPaintPayload
 import com.hrm.markdown.renderer.internal.core.identity.RenderIdentity
@@ -37,7 +38,7 @@ data class LayoutRenderBlockModel(
     val children: List<InternalLayoutBlockModel> = emptyList(),
 ) : InternalLayoutBlockModel
 
-data class LayoutWidgetBlockModel(
+internal data class LayoutWidgetBlockModel(
     override val identity: RenderIdentity,
     override val frame: LayoutRect,
     override val contentFrame: LayoutRect,
@@ -202,11 +203,12 @@ data class LayoutBibliographyEntryGroup(
     val entry: BibliographyEntryBlockModel,
 )
 
-data class BlockWidgetMeasurement(
+internal data class BlockWidgetMeasurement(
     val widthPx: Float,
     val heightPx: Float,
     val baselinePx: Float? = null,
     val scrollableHorizontally: Boolean = false,
+    val prepared: PreparedWidget? = null,
 )
 
 internal data class LayoutInlineBlockModel(

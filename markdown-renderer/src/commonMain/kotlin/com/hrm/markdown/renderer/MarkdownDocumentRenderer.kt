@@ -54,7 +54,7 @@ internal fun MarkdownDocumentRenderer(
     externalScrollState: ScrollState? = null,
 ) {
     DisposableEffect(state) { onDispose { state.clearSelectionAction = null; state.scrollEnabled = false } }
-    val latexState = rememberMarkdownLatexState(config.latexConfig)
+    val widgetRenderers = rememberMarkdownWidgetRenderers(config.latexConfig, directiveRegistry)
     val renderMode = remember(enableScroll) {
         resolveMarkdownRenderMode(enableScroll = enableScroll)
     }
@@ -111,7 +111,6 @@ internal fun MarkdownDocumentRenderer(
         SideEffect { interactionController.update(internalRenderDocument, interactions) }
         val density = LocalDensity.current
         val layoutDirection = LocalLayoutDirection.current
-        val latexMeasurer = latexState.measurer
         val diagramHostRegistry = remember { DiagramHostRegistry() }
         BoxWithConstraints(modifier = modifier) {
             val viewportWidthPx = with(density) { maxWidth.toPx() }
@@ -145,7 +144,7 @@ internal fun MarkdownDocumentRenderer(
                 density,
                 layoutDirection,
                 textMeasurer,
-                latexMeasurer,
+                widgetRenderers,
                 diagramHostRegistry,
                 components.codeBlockHeader?.height,
                 components.tableToolbar?.height,
@@ -160,7 +159,7 @@ internal fun MarkdownDocumentRenderer(
                         onFootnoteClick = navigationController.onFootnoteClick,
                         density = density,
                         textMeasurer = textMeasurer,
-                        latexMeasurer = latexMeasurer,
+                        widgetRenderers = widgetRenderers,
                         diagramHostRegistry = diagramHostRegistry,
                         layoutDirection = layoutDirection,
                         components = components,
@@ -176,7 +175,7 @@ internal fun MarkdownDocumentRenderer(
                             onFootnoteClick = navigationController.onFootnoteClick,
                             density = density,
                             textMeasurer = textMeasurer,
-                            latexMeasurer = latexMeasurer,
+                            widgetRenderers = widgetRenderers,
                             diagramHostRegistry = diagramHostRegistry,
                             layoutDirection = layoutDirection,
                             components = components,
@@ -217,7 +216,7 @@ internal fun MarkdownDocumentRenderer(
                     LocalMarkdownInteractions provides interactionController,
                     LocalMarkdownComponents provides components,
                     LocalMarkdownSourceMap provides sourceMap,
-                    LocalMarkdownLatexState provides latexState,
+                    LocalMarkdownWidgetRenderers provides widgetRenderers,
                 ) {
                     ProvideRendererContext(
                         document = document,

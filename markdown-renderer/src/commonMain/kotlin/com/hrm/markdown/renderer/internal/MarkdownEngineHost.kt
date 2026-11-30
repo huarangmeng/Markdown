@@ -3,7 +3,7 @@ package com.hrm.markdown.renderer.internal
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import com.hrm.latex.renderer.measure.LatexMeasurerState
+import com.hrm.markdown.renderer.MarkdownWidgetRenderers
 import com.hrm.markdown.parser.ast.Document
 import com.hrm.markdown.renderer.DiagramHostRegistry
 import com.hrm.markdown.renderer.MarkdownComponents
@@ -58,7 +58,7 @@ internal class MarkdownEngineHost(
         onFootnoteClick: ((String) -> Unit)? = null,
         density: Density,
         textMeasurer: TextMeasurer,
-        latexMeasurer: LatexMeasurerState,
+        widgetRenderers: MarkdownWidgetRenderers,
         diagramHostRegistry: DiagramHostRegistry,
         layoutDirection: LayoutDirection = LayoutDirection.Ltr,
         components: MarkdownComponents = MarkdownComponents.Default,
@@ -73,7 +73,7 @@ internal class MarkdownEngineHost(
                 onFootnoteClick = onFootnoteClick,
                 density = density,
                 textMeasurer = textMeasurer,
-                latexMeasurer = latexMeasurer,
+                widgetRenderers = widgetRenderers,
                 diagramHostRegistry = diagramHostRegistry,
                 layoutDirection = layoutDirection,
                 components = components,
@@ -90,7 +90,7 @@ internal class MarkdownEngineHost(
         onFootnoteClick: ((String) -> Unit)? = null,
         density: Density,
         textMeasurer: TextMeasurer,
-        latexMeasurer: LatexMeasurerState,
+        widgetRenderers: MarkdownWidgetRenderers,
         diagramHostRegistry: DiagramHostRegistry,
         layoutDirection: LayoutDirection = LayoutDirection.Ltr,
         components: MarkdownComponents = MarkdownComponents.Default,
@@ -104,7 +104,7 @@ internal class MarkdownEngineHost(
             onFootnoteClick = onFootnoteClick,
             density = density,
             textMeasurer = textMeasurer,
-            latexMeasurer = latexMeasurer,
+            widgetRenderers = widgetRenderers,
             diagramHostRegistry = diagramHostRegistry,
             layoutDirection = layoutDirection,
             components = components,
@@ -121,7 +121,7 @@ internal class MarkdownEngineHost(
         onFootnoteClick: ((String) -> Unit)?,
         density: Density,
         textMeasurer: TextMeasurer,
-        latexMeasurer: LatexMeasurerState,
+        widgetRenderers: MarkdownWidgetRenderers,
         diagramHostRegistry: DiagramHostRegistry,
         layoutDirection: LayoutDirection,
         components: MarkdownComponents,
@@ -129,14 +129,14 @@ internal class MarkdownEngineHost(
         viewportWidth = viewportWidth,
         blockSpacing = blockSpacing,
         markdownTheme = facadeState.theme,
+        isStreaming = facadeState.isStreaming,
         onLinkClick = onLinkClick,
         onFootnoteClick = onFootnoteClick,
         density = density,
         layoutDirection = layoutDirection,
         textMeasurer = textMeasurer,
-        latexMeasurer = latexMeasurer,
+        widgetRenderers = widgetRenderers,
         directiveRegistry = facadeState.directiveRegistry,
-        latexConfig = facadeState.config.latexConfig,
         diagramHostRegistry = diagramHostRegistry,
         codeBlockHeaderHeightPx = with(density) { components.codeBlockHeader?.height?.roundToPx()?.toFloat() ?: 0f },
         tableToolbarHeightPx = with(density) { components.tableToolbar?.height?.roundToPx()?.toFloat() ?: 0f },
@@ -149,7 +149,7 @@ internal class MarkdownEngineHost(
             onFootnoteClick = onFootnoteClick,
             density = density,
             textMeasurer = textMeasurer,
-            latexMeasurer = latexMeasurer,
+            widgetRenderers = widgetRenderers,
         ),
     )
 }

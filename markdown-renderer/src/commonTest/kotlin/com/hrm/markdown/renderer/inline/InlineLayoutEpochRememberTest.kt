@@ -12,7 +12,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.rememberTextMeasurer
-import com.hrm.latex.renderer.measure.rememberLatexMeasurer
+import com.hrm.markdown.renderer.rememberMarkdownWidgetRenderers
 import com.hrm.markdown.renderer.ResolvedMarkdownStyle
 import com.hrm.markdown.renderer.internal.layout.inline.InlineLayoutEpoch
 import com.hrm.markdown.runtime.MarkdownDirectiveRegistry
@@ -40,7 +40,7 @@ class InlineLayoutEpochRememberTest {
                 onFootnoteClick = null,
                 density = LocalDensity.current,
                 textMeasurer = rememberTextMeasurer(),
-                latexMeasurer = rememberLatexMeasurer(),
+                widgetRenderers = rememberMarkdownWidgetRenderers(),
             )
             SideEffect { observations += epoch }
             recomposeUnrelated = { tick++ }

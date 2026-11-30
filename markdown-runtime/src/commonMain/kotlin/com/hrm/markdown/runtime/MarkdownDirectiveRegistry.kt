@@ -15,6 +15,7 @@ class MarkdownDirectiveRegistry(
     private val inlineRenderers = LinkedHashMap<String, MarkdownInlineDirectiveRenderer>()
     private val htmlFallbacks = LinkedHashMap<String, HtmlDirectiveFallback>()
     private val htmlInlineFallbacks = LinkedHashMap<String, HtmlInlineDirectiveFallback>()
+    private val replacements = LinkedHashMap<MarkdownPluginKey<*>, Any>()
     /** 输入处理身份不包含渲染回调和 HTML 降级输出。 */
     val inputPipeline: MarkdownDirectivePipeline
 
@@ -27,6 +28,13 @@ class MarkdownDirectiveRegistry(
         val transformers = mutableListOf<MarkdownInputTransformer>()
         for (plugin in this.directivePlugins) {
             transformers += plugin.inputTransformers
+            val registrar = MarkdownPluginRegistrar()
+            plugin.registerReplacements(registrar)
+            for ((key, implementation) in registrar.replacements) {
+                if (replacements.put(key, implementation) != null) {
+                    HLog.w(TAG) { "plugin replacement overridden: key=${key.name}, plugin=${plugin.id}" }
+                }
+            }
             for ((tagName, renderer) in plugin.blockDirectiveRenderers) {
                 if (blockRenderers.containsKey(tagName)) {
                     HLog.w(TAG) { "block directive renderer overridden: tag=$tagName, plugin=${plugin.id}" }
@@ -62,6 +70,10 @@ class MarkdownDirectiveRegistry(
     fun findHtmlDirectiveFallback(tagName: String): HtmlDirectiveFallback? = htmlFallbacks[tagName]
 
     fun findHtmlInlineDirectiveFallback(tagName: String): HtmlInlineDirectiveFallback? = htmlInlineFallbacks[tagName]
+
+    /** The last replacement in registry order wins, as with directive renderers. */
+    @Suppress("UNCHECKED_CAST")
+    fun <T : Any> findReplacement(key: MarkdownPluginKey<T>): T? = replacements[key] as T?
 
     companion object {
         val Empty = MarkdownDirectiveRegistry(emptyList())

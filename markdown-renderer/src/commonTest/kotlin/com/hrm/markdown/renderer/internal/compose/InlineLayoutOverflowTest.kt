@@ -165,7 +165,7 @@ private fun OverflowFixture(
         contentFrame = LayoutRect(0f, 0f, 300f, layout.heightPx),
         style = TextStyle.Default,
         layout = layout,
-        inlinePayloads = mapOf(id to inlineWidgetPaintPayload("wide widget", naturalWidthPx, 40f, content)),
+        inlinePayloads = mapOf(id to inlineWidgetPaintPayload("wide widget", naturalWidthPx, 40f, content = content)),
         widgetById = mapOf(id to widget),
     )
     PaintInlineLayoutContent(block, Modifier.width(with(density) { 300f.toDp() }))

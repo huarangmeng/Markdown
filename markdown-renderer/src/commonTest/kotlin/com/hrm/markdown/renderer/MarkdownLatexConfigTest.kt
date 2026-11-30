@@ -13,6 +13,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
+import com.hrm.latex.renderer.measure.rememberLatexMeasurer
 import com.hrm.latex.renderer.model.LatexConfig
 import com.hrm.latex.renderer.model.LatexTheme
 import com.hrm.latex.renderer.model.systemLatexFontFamilies
@@ -39,15 +40,12 @@ class MarkdownLatexConfigTest {
         val config = LatexConfig(fontFamilies = fonts)
         val overrideConfig = config.copy(fontFamilies = overrideFonts)
         setContent {
-            val state = rememberMarkdownLatexState(config)
-            val overrideState = rememberMarkdownLatexState(overrideConfig)
+            val measurer = rememberLatexMeasurer(config)
+            val overrideMeasurer = rememberLatexMeasurer(overrideConfig)
             val formula = "\\text{WWWWiiii}"
-            val size = assertNotNull(state.measurer.measure(formula))
-            val overrideSize = assertNotNull(overrideState.measurer.measure(formula))
-            assertSame(config, state.config)
-            assertSame(fonts, state.config.fontFamilies)
-            assertSame(overrideFonts, overrideState.config.fontFamilies)
-            assertEquals(overrideSize, state.measurer.measure(formula, overrideConfig))
+            val size = assertNotNull(measurer.measure(formula))
+            val overrideSize = assertNotNull(overrideMeasurer.measure(formula))
+            assertEquals(overrideSize, measurer.measure(formula, overrideConfig))
             assertNotEquals(size.widthPx, overrideSize.widthPx)
         }
         waitForIdle()
@@ -62,9 +60,9 @@ class MarkdownLatexConfigTest {
             latexConfig = LatexConfig(fontSize = 32.sp, fontFamilies = systemLatexFontFamilies()),
         )
         val document = MarkdownParser().parse("行内 \$x^2\$\n\n\$\$\nx^2\n\$\$")
-        var headerState: MarkdownLatexState? = null
-        var footerState: MarkdownLatexState? = null
-        var otherState: MarkdownLatexState? = null
+        var headerState: MarkdownWidgetRenderers? = null
+        var footerState: MarkdownWidgetRenderers? = null
+        var otherState: MarkdownWidgetRenderers? = null
         var recompose: (() -> Unit)? = null
 
         setContent {
@@ -78,12 +76,12 @@ class MarkdownLatexConfigTest {
                     enableScroll = false,
                     enableSelection = false,
                     components = MarkdownComponents(header = {
-                        val state = LocalMarkdownLatexState.current
+                        val state = LocalMarkdownWidgetRenderers.current
                         // 运行时字体解析不应改写对下游公开的原始配置。
-                        assertSame(firstConfig.latexConfig, LocalMarkdownLatexState.current.config)
+                        assertSame(firstConfig.latexConfig, LocalMarkdownRenderOptions.current.latexConfig)
                         SideEffect { headerState = state }
                     }, footer = {
-                        val state = LocalMarkdownLatexState.current
+                        val state = LocalMarkdownWidgetRenderers.current
                         SideEffect { footerState = state }
                         BasicText(tick.toString())
                     }),
@@ -96,7 +94,7 @@ class MarkdownLatexConfigTest {
                     enableScroll = false,
                     enableSelection = false,
                     components = MarkdownComponents(header = {
-                        val state = LocalMarkdownLatexState.current
+                        val state = LocalMarkdownWidgetRenderers.current
                         SideEffect { otherState = state }
                     }),
                 )
@@ -108,7 +106,6 @@ class MarkdownLatexConfigTest {
         val initial = assertNotNull(headerState)
         assertSame(initial, footerState)
         assertNotSame(initial, assertNotNull(otherState))
-        assertSame(secondConfig.latexConfig, assertNotNull(otherState).config)
         runOnIdle { assertNotNull(recompose).invoke() }
         waitForIdle()
         assertSame(initial, headerState)
@@ -121,13 +118,12 @@ class MarkdownLatexConfigTest {
         var systemWidth = 0f
         setContent {
             val config = LatexConfig()
-            val state = rememberMarkdownLatexState(config)
+            val measurer = rememberLatexMeasurer(config)
             val formula = "\\text{WWWWiiii}"
-            val dimensions = assertNotNull(state.measurer.measure(formula))
+            val dimensions = assertNotNull(measurer.measure(formula))
             val systemDimensions = assertNotNull(
-                state.measurer.measure(formula, config.copy(fontFamilies = systemLatexFontFamilies())),
+                measurer.measure(formula, config.copy(fontFamilies = systemLatexFontFamilies())),
             )
-            assertSame(config, state.config)
             SideEffect {
                 defaultWidth = dimensions.widthPx
                 systemWidth = systemDimensions.widthPx
@@ -157,14 +153,11 @@ class MarkdownLatexConfigTest {
 
         setContent {
             var requestedConfig by remember { mutableStateOf(initialConfig) }
-            val latexState = rememberMarkdownLatexState(requestedConfig)
-            val latexConfig = latexState.config
-            // 显式字体配置必须完整保留，包括回调、主题和所有渲染选项。
-            assertSame(requestedConfig, latexConfig)
+            val widgetRenderers = rememberMarkdownWidgetRenderers(requestedConfig)
             val config = MarkdownRenderOptions(latexConfig = requestedConfig)
             val theme = ResolvedMarkdownStyle()
             val density = LocalDensity.current
-            val measurer = latexState.measurer
+            val measurer = rememberLatexMeasurer(requestedConfig)
             val textMeasurer = rememberTextMeasurer()
             val host = remember { MarkdownEngineHost() }
             val document = remember { MarkdownParser().parse("\$$formula\$\n\n\$\$\n$formula\n\$\$") }
@@ -177,10 +170,10 @@ class MarkdownLatexConfigTest {
                 viewportWidth = 400f,
                 density = density,
                 textMeasurer = textMeasurer,
-                latexMeasurer = measurer,
+                widgetRenderers = widgetRenderers,
                 diagramHostRegistry = remember { DiagramHostRegistry() },
             )
-            val dimensions = assertNotNull(measurer.measure(formula, latexConfig))
+            val dimensions = assertNotNull(measurer.measure(formula, requestedConfig))
             val inline = (layout.blocks[0] as LayoutInlineBlockModel).inlinePayloads.values.single()
             val block = layout.blocks[1] as LayoutWidgetBlockModel
             val padding = with(density) { theme.layout.blockPadding.toPx() }

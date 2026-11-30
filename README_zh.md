@@ -156,6 +156,52 @@ implementation(libs.markdown.renderer) {
 
 ## 🔌 插件扩展
 
+### 替换 Compose 公式渲染器
+
+通过指令插件的 `registerReplacements`，将 `MarkdownMathRenderer` 注册到 `MarkdownRenderKeys.Math`。
+
+```kotlin
+import com.hrm.markdown.renderer.MarkdownRenderKeys
+import com.hrm.markdown.runtime.MarkdownDirectivePlugin
+import com.hrm.markdown.runtime.MarkdownPluginRegistrar
+
+val formulaPlugin = object : MarkdownDirectivePlugin {
+    override val id = "app-math"
+
+    override fun registerReplacements(registrar: MarkdownPluginRegistrar) {
+        registrar.replace(MarkdownRenderKeys.Math, appMathRenderer)
+    }
+}
+
+Markdown(markdown = text, directivePlugins = listOf(formulaPlugin))
+```
+
+`appMathRenderer.prepare(request)` 同步返回 `MarkdownMeasuredContent`，包含像素尺寸、可选的行内基线和绘制公式的 Composable。
+尺寸与绘制使用同一次测量结果，绘制时应用传入的 Modifier。请求包含原表达式、行内或块级模式、
+可用宽度、`Density`、布局方向和正文样式。正无穷宽度用于固有尺寸测量。返回 null 时显示原表达式。
+外部字体资源变化时，传入新的插件实例。
+
+复制和 HTML 导出使用原表达式。插件按优先级和 ID 升序注册，同一能力以后注册的实现为准。
+默认渲染器为 KaTeX。
+
+### 替换 Compose 代码渲染
+
+`MarkdownCodeBlockRenderer` 和 `MarkdownInlineCodeRenderer` 同样返回 `MarkdownMeasuredContent`。
+
+```kotlin
+override fun registerReplacements(registrar: MarkdownPluginRegistrar) {
+    registrar.replace(MarkdownRenderKeys.CodeBlock, appCodeBlockRenderer)
+    registrar.replace(MarkdownRenderKeys.InlineCode, appInlineCodeRenderer)
+}
+```
+
+两个能力可以独立注册，默认使用 CodeHigh。代码块请求包含语言、标题、行号、高亮行和流式状态。
+两种请求都包含代码、样式、密度、布局方向和可用宽度。Markdown 负责超宽滚动、外部代码块头部
+以及对源代码的选择。内置 CodeHigh 渲染器提供 `onCodeTokenClick`。自定义渲染器可以在其 Compose
+内容中处理自己的交互。
+
+### 添加自定义指令语法
+
 通过 `directivePlugins` 接入视频等自定义语法，并使用原生 Compose 组件渲染。
 插件也可以处理标准的 `{% tag ... %}` 指令语法及 HTML 导出。
 

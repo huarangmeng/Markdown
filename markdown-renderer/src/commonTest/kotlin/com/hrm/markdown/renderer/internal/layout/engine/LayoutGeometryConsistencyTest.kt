@@ -9,7 +9,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
-import com.hrm.latex.renderer.measure.rememberLatexMeasurer
+import com.hrm.markdown.renderer.rememberMarkdownWidgetRenderers
 import com.hrm.markdown.parser.MarkdownParser
 import com.hrm.markdown.renderer.DiagramHostRegistry
 import com.hrm.markdown.renderer.MarkdownRenderOptions
@@ -112,7 +112,7 @@ class LayoutGeometryConsistencyTest {
         val density = LocalDensity.current
         val theme = remember { ResolvedMarkdownStyle() }
         val textMeasurer = rememberTextMeasurer()
-        val latexMeasurer = rememberLatexMeasurer()
+        val widgetRenderers = rememberMarkdownWidgetRenderers()
         val host = remember { MarkdownEngineHost() }
         val facadeState = remember(theme) {
             RendererFacadeState(
@@ -125,14 +125,14 @@ class LayoutGeometryConsistencyTest {
         val renderDocument = remember(markdown, facadeState) {
             host.compile(MarkdownParser().parse(markdown), facadeState)
         }
-        val layout = remember(renderDocument, density, textMeasurer, latexMeasurer) {
+        val layout = remember(renderDocument, density, textMeasurer, widgetRenderers) {
             host.layout(
                 renderDocument = renderDocument,
                 facadeState = facadeState,
                 viewportWidth = 320f,
                 density = density,
                 textMeasurer = textMeasurer,
-                latexMeasurer = latexMeasurer,
+                widgetRenderers = widgetRenderers,
                 diagramHostRegistry = DiagramHostRegistry(),
             )
         }

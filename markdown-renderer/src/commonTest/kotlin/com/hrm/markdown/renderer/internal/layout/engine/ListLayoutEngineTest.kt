@@ -12,7 +12,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.hrm.latex.renderer.measure.rememberLatexMeasurer
+import com.hrm.markdown.renderer.rememberMarkdownWidgetRenderers
 import com.hrm.markdown.parser.MarkdownParser
 import com.hrm.markdown.renderer.DiagramHostRegistry
 import com.hrm.markdown.renderer.MarkdownRenderOptions
@@ -61,7 +61,7 @@ class ListLayoutEngineTest {
                     blockSpacing = with(density) { theme.layout.blockSpacing.toPx() },
                     density = density,
                     textMeasurer = rememberTextMeasurer(),
-                    latexMeasurer = rememberLatexMeasurer(),
+                    widgetRenderers = rememberMarkdownWidgetRenderers(),
                     diagramHostRegistry = DiagramHostRegistry(),
                 )
             }
@@ -138,7 +138,7 @@ class ListLayoutEngineTest {
                     blockSpacing = with(density) { theme.layout.blockSpacing.toPx() },
                     density = density,
                     textMeasurer = textMeasurer,
-                    latexMeasurer = rememberLatexMeasurer(),
+                    widgetRenderers = rememberMarkdownWidgetRenderers(),
                     diagramHostRegistry = DiagramHostRegistry(),
                 )
             }
@@ -195,7 +195,7 @@ class ListLayoutEngineTest {
                 blockSpacing = with(density) { theme.layout.blockSpacing.toPx() },
                 density = density,
                 textMeasurer = rememberTextMeasurer(),
-                latexMeasurer = rememberLatexMeasurer(),
+                widgetRenderers = rememberMarkdownWidgetRenderers(),
                 diagramHostRegistry = DiagramHostRegistry(),
             )
         }

@@ -9,7 +9,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import com.hrm.latex.renderer.measure.rememberLatexMeasurer
+import com.hrm.markdown.renderer.rememberMarkdownWidgetRenderers
 import com.hrm.markdown.parser.MarkdownParser
 import com.hrm.markdown.renderer.DiagramHostRegistry
 import com.hrm.markdown.renderer.MarkdownRenderOptions
@@ -39,7 +39,7 @@ class MarkdownLayoutSessionTest {
             ProvideMarkdownStyle(theme) {
                 val density = LocalDensity.current
                 val textMeasurer = rememberTextMeasurer()
-                val latexMeasurer = rememberLatexMeasurer()
+                val widgetRenderers = rememberMarkdownWidgetRenderers()
                 val host = remember { MarkdownEngineHost() }
                 val facadeState = remember {
                     RendererFacadeState(
@@ -58,25 +58,25 @@ class MarkdownLayoutSessionTest {
                     )
                 }
                 val registry = remember { DiagramHostRegistry() }
-                firstSession = remember(density, textMeasurer, latexMeasurer) {
+                firstSession = remember(density, textMeasurer, widgetRenderers) {
                     host.layoutSession(
                         renderDocument = documents[0],
                         facadeState = facadeState,
                         viewportWidth = 240f,
                         density = density,
                         textMeasurer = textMeasurer,
-                        latexMeasurer = latexMeasurer,
+                        widgetRenderers = widgetRenderers,
                         diagramHostRegistry = registry,
                     )
                 }
-                secondSession = remember(density, textMeasurer, latexMeasurer) {
+                secondSession = remember(density, textMeasurer, widgetRenderers) {
                     host.layoutSession(
                         renderDocument = documents[1],
                         facadeState = facadeState,
                         viewportWidth = 240f,
                         density = density,
                         textMeasurer = textMeasurer,
-                        latexMeasurer = latexMeasurer,
+                        widgetRenderers = widgetRenderers,
                         diagramHostRegistry = registry,
                     )
                 }
@@ -106,7 +106,7 @@ class MarkdownLayoutSessionTest {
             ProvideMarkdownStyle(theme) {
                 val density = LocalDensity.current
                 val textMeasurer = rememberTextMeasurer()
-                val latexMeasurer = rememberLatexMeasurer()
+                val widgetRenderers = rememberMarkdownWidgetRenderers()
                 val host = remember { MarkdownEngineHost() }
                 val facadeState = remember {
                     RendererFacadeState(
@@ -122,7 +122,7 @@ class MarkdownLayoutSessionTest {
                         facadeState = facadeState,
                     )
                 }
-                val layoutSession = remember(density, textMeasurer, latexMeasurer) {
+                val layoutSession = remember(density, textMeasurer, widgetRenderers) {
                     host.layoutSession(
                         renderDocument = renderDocument,
                         facadeState = facadeState,
@@ -130,7 +130,7 @@ class MarkdownLayoutSessionTest {
                         blockSpacing = with(density) { theme.layout.blockSpacing.toPx() },
                         density = density,
                         textMeasurer = textMeasurer,
-                        latexMeasurer = latexMeasurer,
+                        widgetRenderers = widgetRenderers,
                         diagramHostRegistry = DiagramHostRegistry(),
                     )
                 }
@@ -179,7 +179,7 @@ class MarkdownLayoutSessionTest {
             ProvideMarkdownStyle(theme) {
                 val density = LocalDensity.current
                 val textMeasurer = rememberTextMeasurer()
-                val latexMeasurer = rememberLatexMeasurer()
+                val widgetRenderers = rememberMarkdownWidgetRenderers()
                 val currentHost = remember { MarkdownEngineHost() }
                 val facadeState = remember {
                     RendererFacadeState(
@@ -195,7 +195,7 @@ class MarkdownLayoutSessionTest {
                         facadeState = facadeState,
                     )
                 }
-                val layoutSession = remember(density, textMeasurer, latexMeasurer) {
+                val layoutSession = remember(density, textMeasurer, widgetRenderers) {
                     currentHost.layoutSession(
                         renderDocument = renderDocument,
                         facadeState = facadeState,
@@ -203,7 +203,7 @@ class MarkdownLayoutSessionTest {
                         blockSpacing = with(density) { theme.layout.blockSpacing.toPx() },
                         density = density,
                         textMeasurer = textMeasurer,
-                        latexMeasurer = latexMeasurer,
+                        widgetRenderers = widgetRenderers,
                         diagramHostRegistry = DiagramHostRegistry(),
                     )
                 }
@@ -217,7 +217,7 @@ class MarkdownLayoutSessionTest {
                         blockSpacing = with(density) { theme.layout.blockSpacing.toPx() },
                         density = density,
                         textMeasurer = textMeasurer,
-                        latexMeasurer = latexMeasurer,
+                        widgetRenderers = widgetRenderers,
                         diagramHostRegistry = DiagramHostRegistry(),
                     )
                 }

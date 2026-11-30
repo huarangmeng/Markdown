@@ -38,13 +38,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hrm.markdown.parser.MarkdownParser
 import com.hrm.markdown.parser.ast.ListBlock
-import com.hrm.markdown.renderer.LocalMarkdownLatexState
+import com.hrm.markdown.renderer.LocalMarkdownWidgetRenderers
 import com.hrm.markdown.renderer.LocalMarkdownStyle
 import com.hrm.markdown.renderer.Markdown
 import com.hrm.markdown.renderer.MarkdownComponents
 import com.hrm.markdown.renderer.MarkdownRenderOptions
 import com.hrm.markdown.renderer.ResolvedMarkdownStyle
-import com.hrm.markdown.renderer.rememberMarkdownLatexState
+import com.hrm.markdown.renderer.rememberMarkdownWidgetRenderers
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -127,8 +127,8 @@ class ListRendererTest {
             val theme = ResolvedMarkdownStyle().copy(typography = MarkdownTypography(text = TextStyle(fontSize = 32.sp, lineHeight = 48.sp)))
             CompositionLocalProvider(LocalDensity provides Density(1f), LocalMarkdownStyle provides theme) {
                 val list = remember { MarkdownParser().parse("- [x] 中文任务正文").children.filterIsInstance<ListBlock>().single() }
-                val latexState = rememberMarkdownLatexState(MarkdownRenderOptions.Default.latexConfig)
-                CompositionLocalProvider(LocalMarkdownLatexState provides latexState) {
+                val latexState = rememberMarkdownWidgetRenderers(MarkdownRenderOptions.Default.latexConfig)
+                CompositionLocalProvider(LocalMarkdownWidgetRenderers provides latexState) {
                     Box(Modifier.size(300.dp, 200.dp)) { ListBlockRenderer(list) }
                 }
             }

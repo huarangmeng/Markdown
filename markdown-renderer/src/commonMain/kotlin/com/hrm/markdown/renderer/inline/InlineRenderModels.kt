@@ -6,6 +6,7 @@ import com.hrm.markdown.renderer.internal.core.identity.RenderIdentity
 import com.hrm.markdown.renderer.internal.core.model.InlineWidgetModel
 import com.hrm.markdown.renderer.internal.layout.inline.InlineFlowInput
 import com.hrm.markdown.renderer.internal.layout.inline.InlinePlaceholderLayoutSpec
+import com.hrm.markdown.renderer.internal.layout.inline.InlineWidgetConstraints
 import kotlin.jvm.JvmInline
 
 internal const val INLINE_PLACEHOLDER_TAG = "markdown-inline-placeholder"
@@ -43,12 +44,15 @@ internal data class InlineRenderResult(
     val paintPayloads: Map<InlinePlaceholderId, InlineWidgetPaintPayload>,
     val flowInput: InlineFlowInput,
     val inlineMathBuildRequests: Int,
+    val widgetConstraints: InlineWidgetConstraints,
+    val hasCustomMath: Boolean = false,
 )
 
 internal fun inlineWidgetPaintPayload(
     alternateText: String,
     widthPx: Float,
     heightPx: Float,
+    baselinePx: Float? = null,
     content: @Composable () -> Unit,
 ): InlineWidgetPaintPayload {
     return InlineWidgetPaintPayload(
@@ -57,6 +61,7 @@ internal fun inlineWidgetPaintPayload(
             alternateText = alternateText,
             widthPx = widthPx,
             heightPx = heightPx,
+            baselinePx = baselinePx,
         ),
         content = content,
     )

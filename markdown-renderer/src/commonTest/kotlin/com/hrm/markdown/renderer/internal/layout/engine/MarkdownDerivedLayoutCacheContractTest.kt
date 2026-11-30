@@ -5,7 +5,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.rememberTextMeasurer
-import com.hrm.latex.renderer.measure.rememberLatexMeasurer
+import com.hrm.markdown.renderer.rememberMarkdownWidgetRenderers
 import com.hrm.markdown.parser.MarkdownParser
 import com.hrm.markdown.renderer.DiagramHostRegistry
 import com.hrm.markdown.renderer.MarkdownRenderOptions
@@ -96,7 +96,7 @@ class MarkdownDerivedLayoutCacheContractTest {
         setContent {
             val density = LocalDensity.current
             val textMeasurer = rememberTextMeasurer()
-            val latexMeasurer = rememberLatexMeasurer()
+            val widgetRenderers = rememberMarkdownWidgetRenderers()
             val host = remember { MarkdownEngineHost() }
             val registry = remember { DiagramHostRegistry() }
             val facade = remember {
@@ -111,12 +111,12 @@ class MarkdownDerivedLayoutCacheContractTest {
                 compile = { document -> host.compile(document, facade) },
                 session = { document ->
                     host.layoutSession(document, facade, 240f, density = density,
-                        textMeasurer = textMeasurer, latexMeasurer = latexMeasurer,
+                        textMeasurer = textMeasurer, widgetRenderers = widgetRenderers,
                         diagramHostRegistry = registry)
                 },
                 eager = { document ->
                     host.layout(document, facade, 240f, density = density,
-                        textMeasurer = textMeasurer, latexMeasurer = latexMeasurer,
+                        textMeasurer = textMeasurer, widgetRenderers = widgetRenderers,
                         diagramHostRegistry = registry)
                 },
             )

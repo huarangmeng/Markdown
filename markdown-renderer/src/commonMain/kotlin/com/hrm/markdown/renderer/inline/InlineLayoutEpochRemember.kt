@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.Density
-import com.hrm.latex.renderer.measure.LatexMeasurerState
+import com.hrm.markdown.renderer.MarkdownWidgetRenderers
 import com.hrm.markdown.renderer.MarkdownRenderOptions
 import com.hrm.markdown.renderer.ResolvedMarkdownStyle
 import com.hrm.markdown.renderer.internal.layout.inline.InlineLayoutEpoch
@@ -21,7 +21,7 @@ internal fun rememberInlineLayoutEpoch(
     onFootnoteClick: ((String) -> Unit)?,
     density: Density,
     textMeasurer: TextMeasurer,
-    latexMeasurer: LatexMeasurerState,
+    widgetRenderers: MarkdownWidgetRenderers,
 ): InlineLayoutEpoch = remember(
     theme,
     directiveRegistry,
@@ -31,7 +31,7 @@ internal fun rememberInlineLayoutEpoch(
     density.density,
     density.fontScale,
     textMeasurer,
-    latexMeasurer,
+    widgetRenderers,
 ) {
     inlineLayoutEpoch(
         theme = theme,
@@ -41,6 +41,6 @@ internal fun rememberInlineLayoutEpoch(
         onFootnoteClick = onFootnoteClick,
         density = density,
         textMeasurer = textMeasurer,
-        latexMeasurer = latexMeasurer,
+        widgetRenderers = widgetRenderers,
     )
 }

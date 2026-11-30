@@ -17,7 +17,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
-import com.hrm.latex.renderer.measure.LatexMeasurerState
+import com.hrm.markdown.renderer.MarkdownWidgetRenderers
 import com.hrm.markdown.renderer.ResolvedMarkdownStyle
 import com.hrm.markdown.renderer.internal.core.model.InlineModel
 import com.hrm.markdown.renderer.internal.layout.inline.InlineLayoutRuntime
@@ -31,7 +31,7 @@ internal fun SpoilerContent(
     directiveRegistry: MarkdownDirectiveRegistry,
     onLinkClick: ((String) -> Unit)?,
     onFootnoteClick: ((String) -> Unit)?,
-    latexMeasurer: LatexMeasurerState,
+    widgetRenderers: MarkdownWidgetRenderers,
     density: Density,
     textMeasurer: TextMeasurer,
 ) {
@@ -57,7 +57,7 @@ internal fun SpoilerContent(
         onFootnoteClick = stableOnFootnoteClick,
         density = density,
         textMeasurer = textMeasurer,
-        latexMeasurer = latexMeasurer,
+        widgetRenderers = widgetRenderers,
     )
     val content = inlineLayoutRuntime.renderResult(
         model = model,
@@ -67,7 +67,7 @@ internal fun SpoilerContent(
         directiveRegistry = directiveRegistry,
         onLinkClick = stableOnLinkClick,
         onFootnoteClick = stableOnFootnoteClick,
-        latexMeasurer = latexMeasurer,
+        widgetRenderers = widgetRenderers,
         density = density,
         textMeasurer = textMeasurer,
     ).annotated

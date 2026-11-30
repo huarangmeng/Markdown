@@ -39,7 +39,9 @@ internal fun LayoutEnvironment.measureInlineBlock(
         directiveRegistry = directiveRegistry,
         onLinkClick = onLinkClick,
         onFootnoteClick = onFootnoteClick,
-        latexMeasurer = latexMeasurer,
+        widgetRenderers = widgetRenderers,
+        maxWidthPx = widthPx,
+        layoutDirection = layoutDirection,
         density = density,
         textMeasurer = textMeasurer,
     )

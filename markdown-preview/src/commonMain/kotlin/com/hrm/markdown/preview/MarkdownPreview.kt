@@ -136,8 +136,8 @@ val previewCategories: List<PreviewCategory> = listOf(
     PreviewCategory(
         id = "extensions",
         title = "扩展与配置",
-        description = "扩展语法、本地化、指令插件和方言配置",
-        icon = "🧩",
+        description = "扩展语法、本地化、指令语法和方言配置",
+        icon = "🧰",
         groups = listOf(
             consolidatedPreviewGroup(
                 id = "extended_and_cjk",
@@ -152,10 +152,10 @@ val previewCategories: List<PreviewCategory> = listOf(
                 sourceGroups = htmlPreviewGroups,
             ),
             consolidatedPreviewGroup(
-                id = "directives_and_plugins",
-                title = "指令与插件",
-                description = "块级/行内指令、输入转换与自定义渲染",
-                sourceGroups = directivePreviewGroups + directivePluginPreviewGroups,
+                id = "directives",
+                title = "指令语法",
+                description = "块级与行内指令",
+                sourceGroups = directivePreviewGroups,
             ),
             consolidatedPreviewGroup(
                 id = "flavour_configuration",
@@ -163,6 +163,21 @@ val previewCategories: List<PreviewCategory> = listOf(
                 description = "CommonMark、GFM、Extended 与自定义 Emoji 对比",
                 sourceGroups = flavourConfigPreviewGroups,
             ),
+        ),
+    ),
+    PreviewCategory(
+        id = "plugins",
+        title = "插件",
+        description = "自定义指令与内置渲染替换",
+        icon = "🧩",
+        groups = listOf(
+            consolidatedPreviewGroup(
+                id = "directive_plugins",
+                title = "指令插件",
+                description = "自定义语法、输入转换与原生渲染",
+                sourceGroups = directivePluginPreviewGroups,
+            ),
+            renderPluginPreviewGroup,
         ),
     ),
     PreviewCategory(

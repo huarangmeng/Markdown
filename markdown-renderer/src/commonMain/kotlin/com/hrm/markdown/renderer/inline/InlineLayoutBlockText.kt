@@ -19,10 +19,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import com.hrm.latex.renderer.measure.LatexMeasurerState
 import com.hrm.markdown.renderer.LocalMarkdownDirectiveRegistry
 import com.hrm.markdown.renderer.LocalMarkdownRenderOptions
-import com.hrm.markdown.renderer.LocalMarkdownLatexState
+import com.hrm.markdown.renderer.LocalMarkdownWidgetRenderers
 import com.hrm.markdown.renderer.LocalMarkdownStyle
 import com.hrm.markdown.renderer.LocalMarkdownTextSearchState
 import com.hrm.markdown.renderer.internal.selection.LocalMarkdownSelectionController
@@ -37,7 +36,6 @@ import com.hrm.markdown.renderer.internal.layout.inline.InlineLayoutRuntime
 import com.hrm.markdown.renderer.internal.layout.inline.buildInlineLayoutBlockFromResult
 import com.hrm.markdown.renderer.internal.layout.inline.computeMaxIntrinsicWidthPx
 import com.hrm.markdown.renderer.internal.layout.inline.computeMinIntrinsicWidthPx
-import com.hrm.markdown.runtime.MarkdownDirectiveRegistry
 
 @Composable
 internal fun InlineLayoutBlockText(
@@ -53,7 +51,7 @@ internal fun InlineLayoutBlockText(
     val onLinkClick = LocalOnLinkClick.current
     val onFootnoteClick = LocalOnFootnoteClick.current
     val config = LocalMarkdownRenderOptions.current
-    val latexMeasurer = LocalMarkdownLatexState.current.measurer
+    val widgetRenderers = LocalMarkdownWidgetRenderers.current
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val textMeasurer = rememberTextMeasurer()
@@ -64,25 +62,31 @@ internal fun InlineLayoutBlockText(
         config = config,
         onLinkClick = onLinkClick,
         onFootnoteClick = onFootnoteClick,
-        latexMeasurer = latexMeasurer,
+        widgetRenderers = widgetRenderers,
         density = density,
         textMeasurer = textMeasurer,
     )
-    val inlineResult = inlineLayoutRuntime.renderResult(
-        model = model,
-        style = style,
-        epoch = inlineLayoutEpoch,
-        theme = theme,
-        directiveRegistry = directiveRegistry,
-        onLinkClick = onLinkClick,
-        onFootnoteClick = onFootnoteClick,
-        latexMeasurer = latexMeasurer,
-        density = density,
-        textMeasurer = textMeasurer,
-    )
+    val renderAtWidth = remember(model, style, inlineLayoutEpoch, layoutDirection, inlineLayoutRuntime) {
+        { widthPx: Float ->
+            inlineLayoutRuntime.renderResult(
+                model = model,
+                style = style,
+                epoch = inlineLayoutEpoch,
+                theme = theme,
+                directiveRegistry = directiveRegistry,
+                onLinkClick = onLinkClick,
+                onFootnoteClick = onFootnoteClick,
+                widgetRenderers = widgetRenderers,
+                density = density,
+                textMeasurer = textMeasurer,
+                maxWidthPx = widthPx,
+                layoutDirection = layoutDirection,
+            )
+        }
+    }
     val measurePolicy = remember(
         model.identity,
-        inlineResult,
+        renderAtWidth,
         style,
         density,
         textMeasurer,
@@ -92,7 +96,7 @@ internal fun InlineLayoutBlockText(
     ) {
         inlineLayoutBlockMeasurePolicy(
             model = model,
-            inlineResult = inlineResult,
+            renderAtWidth = renderAtWidth,
             style = style,
             density = density,
             textMeasurer = textMeasurer,
@@ -109,14 +113,10 @@ internal fun InlineLayoutBlockText(
                 model = model,
                 style = style,
                 theme = theme,
-                directiveRegistry = directiveRegistry,
-                onLinkClick = onLinkClick,
-                onFootnoteClick = onFootnoteClick,
-                latexMeasurer = latexMeasurer,
                 density = density,
                 textMeasurer = textMeasurer,
                 maxLines = maxLines,
-                inlineResult = inlineResult,
+                renderAtWidth = renderAtWidth,
                 inlineLayoutRuntime = inlineLayoutRuntime,
                 inlineLayoutEpoch = inlineLayoutEpoch,
                 layoutDirection = layoutDirection,
@@ -133,14 +133,10 @@ private fun InlineLayoutBlockMeasuredContent(
     model: InlineModel,
     style: TextStyle,
     theme: ResolvedMarkdownStyle,
-    directiveRegistry: MarkdownDirectiveRegistry,
-    onLinkClick: ((String) -> Unit)?,
-    onFootnoteClick: ((String) -> Unit)?,
-    latexMeasurer: LatexMeasurerState,
     density: Density,
     textMeasurer: TextMeasurer,
     maxLines: Int,
-    inlineResult: InlineRenderResult,
+    renderAtWidth: (Float) -> InlineRenderResult,
     inlineLayoutRuntime: InlineLayoutRuntime,
     inlineLayoutEpoch: InlineLayoutEpoch,
     layoutDirection: LayoutDirection,
@@ -149,14 +145,11 @@ private fun InlineLayoutBlockMeasuredContent(
 ) {
     BoxWithConstraints {
         val maxWidthPx = with(density) { maxWidth.toPx() }
+        val inlineResult = renderAtWidth(maxWidthPx)
         val layoutBlock = remember(
             model,
             style,
             theme,
-            directiveRegistry,
-            onLinkClick,
-            onFootnoteClick,
-            latexMeasurer,
             density,
             textMeasurer,
             maxWidthPx,
@@ -200,7 +193,7 @@ private fun InlineLayoutBlockMeasuredContent(
 
 private fun inlineLayoutBlockMeasurePolicy(
     model: InlineModel,
-    inlineResult: InlineRenderResult,
+    renderAtWidth: (Float) -> InlineRenderResult,
     style: TextStyle,
     density: Density,
     textMeasurer: TextMeasurer,
@@ -224,7 +217,7 @@ private fun inlineLayoutBlockMeasurePolicy(
         measurables: List<IntrinsicMeasurable>,
         height: Int,
     ): Int = computeMinIntrinsicWidthPx(
-        input = inlineResult.flowInput,
+        input = renderAtWidth(Float.POSITIVE_INFINITY).flowInput,
         style = style,
         textMeasurer = textMeasurer,
     )
@@ -233,7 +226,7 @@ private fun inlineLayoutBlockMeasurePolicy(
         measurables: List<IntrinsicMeasurable>,
         height: Int,
     ): Int = computeMaxIntrinsicWidthPx(
-        input = inlineResult.flowInput,
+        input = renderAtWidth(Float.POSITIVE_INFINITY).flowInput,
         style = style,
         textMeasurer = textMeasurer,
     )
@@ -241,23 +234,18 @@ private fun inlineLayoutBlockMeasurePolicy(
     override fun IntrinsicMeasureScope.minIntrinsicHeight(
         measurables: List<IntrinsicMeasurable>,
         width: Int,
-    ): Int = inlineLayoutRuntime.intrinsicHeightPx(
-        identity = model.identity,
-        inlineResult = inlineResult,
-        style = style,
-        epoch = inlineLayoutEpoch,
-        density = density,
-        textMeasurer = textMeasurer,
-        maxLines = maxLines,
-        widthPx = width,
-    )
+    ): Int = measureIntrinsicHeight(width)
 
     override fun IntrinsicMeasureScope.maxIntrinsicHeight(
         measurables: List<IntrinsicMeasurable>,
         width: Int,
-    ): Int = inlineLayoutRuntime.intrinsicHeightPx(
+    ): Int = measureIntrinsicHeight(width)
+
+    private fun measureIntrinsicHeight(width: Int): Int = inlineLayoutRuntime.intrinsicHeightPx(
         identity = model.identity,
-        inlineResult = inlineResult,
+        inlineResult = renderAtWidth(
+            if (width == Constraints.Infinity || width <= 0) Float.POSITIVE_INFINITY else width.toFloat(),
+        ),
         style = style,
         epoch = inlineLayoutEpoch,
         density = density,

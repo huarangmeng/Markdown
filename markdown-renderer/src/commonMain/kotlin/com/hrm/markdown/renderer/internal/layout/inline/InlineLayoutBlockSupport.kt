@@ -5,7 +5,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import com.hrm.latex.renderer.measure.LatexMeasurerState
+import com.hrm.markdown.renderer.MarkdownWidgetRenderers
 import com.hrm.markdown.renderer.ResolvedMarkdownStyle
 import com.hrm.markdown.renderer.inline.InlinePlaceholderId
 import com.hrm.markdown.renderer.inline.InlineRenderResult
@@ -82,8 +82,8 @@ internal fun buildInlineLayoutLines(
 
                 is LineItem.InlineItem -> {
                     val widget = widgetById[item.id]
-                    val runTop = lineTop +
-                        ((line.lineHeightPx - item.heightPx) / 2f).coerceAtLeast(0f)
+                    val runTop = lineTop + (item.baselinePx?.let { line.baselinePx - it }
+                        ?: ((line.lineHeightPx - item.heightPx) / 2f).coerceAtLeast(0f))
                     val run = LayoutWidgetRun(
                         identity = widget?.identity ?: identity,
                         frame = LayoutRect(runLeft, runTop, item.widthPx, item.heightPx),
@@ -149,7 +149,7 @@ internal fun buildInlineLayoutBlockFromModel(
     insets: LayoutInsets = LayoutInsets(),
     theme: ResolvedMarkdownStyle,
     directiveRegistry: MarkdownDirectiveRegistry,
-    latexMeasurer: LatexMeasurerState,
+    widgetRenderers: MarkdownWidgetRenderers,
     density: Density,
     textMeasurer: TextMeasurer,
     inlineLayoutRuntime: InlineLayoutRuntime,
@@ -168,9 +168,11 @@ internal fun buildInlineLayoutBlockFromModel(
         directiveRegistry = directiveRegistry,
         onLinkClick = onLinkClick,
         onFootnoteClick = onFootnoteClick,
-        latexMeasurer = latexMeasurer,
+        widgetRenderers = widgetRenderers,
         density = density,
         textMeasurer = textMeasurer,
+        maxWidthPx = (width - insets.left - insets.right).coerceAtLeast(0f),
+        layoutDirection = layoutDirection,
     )
     return buildInlineLayoutBlockFromResult(
         identity = identity,

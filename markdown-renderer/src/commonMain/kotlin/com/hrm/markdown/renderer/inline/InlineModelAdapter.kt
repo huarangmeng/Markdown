@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import com.hrm.markdown.renderer.MarkdownWidgetRenderers
 import com.hrm.markdown.renderer.internal.core.model.InlineEndMarkerWidgetModel
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -30,9 +31,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hrm.codehigh.renderer.InlineCode as CodeHighInlineCode
 import com.hrm.codehigh.renderer.measureInlineCodeSize
-import com.hrm.latex.renderer.measure.LatexMeasurerState
 import com.hrm.markdown.parser.core.CharacterUtils
 import com.hrm.markdown.renderer.MarkdownImageData
+import com.hrm.markdown.renderer.MarkdownInlineCodeRequest
+import com.hrm.markdown.renderer.internal.layout.widget.PreparedWidget
+import com.hrm.markdown.renderer.prepareMath
 import com.hrm.markdown.renderer.ResolvedMarkdownStyle
 import com.hrm.markdown.renderer.internal.adapter.createDirectiveInlineRenderScope
 import com.hrm.markdown.renderer.internal.compose.CitationAnnotationTag
@@ -51,6 +54,7 @@ import com.hrm.markdown.renderer.internal.core.model.SpoilerWidgetModel
 import com.hrm.markdown.renderer.internal.core.model.TextAtom
 import com.hrm.markdown.renderer.internal.core.model.WidgetAtom
 import com.hrm.markdown.renderer.internal.layout.LayoutTokens
+import com.hrm.markdown.renderer.internal.layout.inline.InlineWidgetConstraints
 import com.hrm.markdown.renderer.internal.layout.inline.InlineFlowInput
 import com.hrm.markdown.renderer.internal.layout.inline.InlineFlowSegment
 import com.hrm.markdown.runtime.MarkdownDirectiveRegistry
@@ -63,14 +67,16 @@ internal fun buildInlineRenderResultFromModel(
     directiveRegistry: MarkdownDirectiveRegistry,
     onLinkClick: ((String) -> Unit)? = null,
     onFootnoteClick: ((String) -> Unit)? = null,
-    latexMeasurer: LatexMeasurerState,
+    widgetRenderers: MarkdownWidgetRenderers,
     density: Density,
     textMeasurer: TextMeasurer,
+    widgetConstraints: InlineWidgetConstraints = InlineWidgetConstraints.Unconstrained,
 ): InlineRenderResult {
     val flowSegments = mutableListOf<InlineFlowSegment>()
     val context = InlineRenderBuildContext(
         paintPayloads = linkedMapOf(),
         flowSegments = flowSegments,
+        widgetConstraints = widgetConstraints,
     )
     val annotated = buildAnnotatedString {
         renderInlineModel(
@@ -81,7 +87,7 @@ internal fun buildInlineRenderResultFromModel(
             directiveRegistry = directiveRegistry,
             onLinkClick = onLinkClick,
             onFootnoteClick = onFootnoteClick,
-            latexMeasurer = latexMeasurer,
+            widgetRenderers = widgetRenderers,
             density = density,
             textMeasurer = textMeasurer,
         )
@@ -91,6 +97,7 @@ internal fun buildInlineRenderResultFromModel(
         paintPayloads = context.paintPayloads,
         flowInput = InlineFlowInput(flowSegments),
         inlineMathBuildRequests = context.inlineMathBuildRequests,
+        widgetConstraints = widgetConstraints,
     )
 }
 
@@ -102,7 +109,7 @@ internal fun AnnotatedString.Builder.renderInlineModel(
     directiveRegistry: MarkdownDirectiveRegistry,
     onLinkClick: ((String) -> Unit)?,
     onFootnoteClick: ((String) -> Unit)?,
-    latexMeasurer: LatexMeasurerState,
+    widgetRenderers: MarkdownWidgetRenderers,
     density: Density,
     textMeasurer: TextMeasurer,
 ) {
@@ -133,7 +140,7 @@ internal fun AnnotatedString.Builder.renderInlineModel(
                 directiveRegistry = directiveRegistry,
                 onLinkClick = onLinkClick,
                 onFootnoteClick = onFootnoteClick,
-                latexMeasurer = latexMeasurer,
+                widgetRenderers = widgetRenderers,
                 density = density,
                 textMeasurer = textMeasurer,
             )
@@ -339,7 +346,7 @@ private fun AnnotatedString.Builder.renderWidgetAtom(
     directiveRegistry: MarkdownDirectiveRegistry,
     onLinkClick: ((String) -> Unit)?,
     onFootnoteClick: ((String) -> Unit)?,
-    latexMeasurer: LatexMeasurerState,
+    widgetRenderers: MarkdownWidgetRenderers,
     density: Density,
     textMeasurer: TextMeasurer,
 ) {
@@ -348,6 +355,7 @@ private fun AnnotatedString.Builder.renderWidgetAtom(
             widget,
             theme,
             context,
+            widgetRenderers,
             density,
             textMeasurer,
         )
@@ -357,7 +365,7 @@ private fun AnnotatedString.Builder.renderWidgetAtom(
             widget,
             hostTextStyle,
             context,
-            latexMeasurer,
+            widgetRenderers,
             density
         )
 
@@ -369,7 +377,7 @@ private fun AnnotatedString.Builder.renderWidgetAtom(
             directiveRegistry = directiveRegistry,
             onLinkClick = onLinkClick,
             onFootnoteClick = onFootnoteClick,
-            latexMeasurer = latexMeasurer,
+            widgetRenderers = widgetRenderers,
             density = density,
             textMeasurer = textMeasurer,
         )
@@ -405,25 +413,37 @@ private fun AnnotatedString.Builder.renderInlineCodeWidget(
     widget: InlineCodeWidgetModel,
     theme: ResolvedMarkdownStyle,
     context: InlineRenderBuildContext,
+    widgetRenderers: MarkdownWidgetRenderers,
     density: Density,
     textMeasurer: TextMeasurer,
 ) {
-    val size = measureInlineCodeSize(
-        text = widget.code,
-        typography = theme.codeTypography,
-        layout = theme.codeLayout,
-        density = density,
-        textMeasurer = textMeasurer,
-    )
-    context.emitInlineCodeWidget(
-        builder = this,
-        widget = widget,
-        widthPx = ceil(size.width),
-        heightPx = size.height,
-    ) {
-        CodeHighInlineCode(text = widget.code, colors = theme.codeColors,
-            typography = theme.codeTypography, layout = theme.codeLayout)
+    val prepared = widgetRenderers.inlineCode?.prepare(
+        MarkdownInlineCodeRequest(
+            code = widget.code,
+            textStyle = TextStyle(color = theme.codeColors.inlineText).merge(theme.codeTypography.inlineCode),
+            backgroundColor = theme.codeColors.inlineBackground,
+            density = density,
+            layoutDirection = context.widgetConstraints.layoutDirection,
+            maxWidthPx = context.widgetConstraints.maxWidthPx,
+        ),
+    ) ?: run {
+        val size = measureInlineCodeSize(
+            text = widget.code,
+            typography = theme.codeTypography,
+            layout = theme.codeLayout,
+            density = density,
+            textMeasurer = textMeasurer,
+        )
+        PreparedWidget(ceil(size.width), size.height) {
+            CodeHighInlineCode(
+                text = widget.code,
+                colors = theme.codeColors,
+                typography = theme.codeTypography,
+                layout = theme.codeLayout,
+            )
+        }
     }
+    context.emitPreparedWidget(this, widget, alternateText = widget.code, prepared = prepared)
 }
 
 private fun AnnotatedString.Builder.renderImageWidget(
@@ -461,13 +481,19 @@ private fun AnnotatedString.Builder.renderInlineMathWidget(
     widget: InlineMathWidgetModel,
     hostTextStyle: TextStyle,
     context: InlineRenderBuildContext,
-    latexMeasurer: LatexMeasurerState,
+    widgetRenderers: MarkdownWidgetRenderers,
     density: Density,
 ) {
     context.recordInlineMathBuildRequest()
-    val trimmedLatex = widget.latex.trim()
-    val inlineContent = latexMeasurer.inlineContent(trimmedLatex)
-    if (inlineContent == null) {
+    val prepared = widgetRenderers.prepareMath(
+        expression = widget.latex,
+        displayMode = false,
+        style = hostTextStyle,
+        density = density,
+        layoutDirection = context.widgetConstraints.layoutDirection,
+        maxWidthPx = context.widgetConstraints.maxWidthPx,
+    )
+    if (prepared == null) {
         context.emitStyledTextAtom(
             builder = this,
             text = widget.latex,
@@ -475,11 +501,11 @@ private fun AnnotatedString.Builder.renderInlineMathWidget(
         )
         return
     }
-    context.emitInlineMathWidget(
+    context.emitPreparedWidget(
         builder = this,
         widget = widget,
-        inlineContent = inlineContent,
-        density = density,
+        alternateText = widget.latex,
+        prepared = prepared,
     )
 }
 
@@ -491,7 +517,7 @@ private fun AnnotatedString.Builder.renderSpoilerWidget(
     directiveRegistry: MarkdownDirectiveRegistry,
     onLinkClick: ((String) -> Unit)?,
     onFootnoteClick: ((String) -> Unit)?,
-    latexMeasurer: LatexMeasurerState,
+    widgetRenderers: MarkdownWidgetRenderers,
     density: Density,
     textMeasurer: TextMeasurer,
 ) {
@@ -511,7 +537,7 @@ private fun AnnotatedString.Builder.renderSpoilerWidget(
             directiveRegistry = directiveRegistry,
             onLinkClick = onLinkClick,
             onFootnoteClick = onFootnoteClick,
-            latexMeasurer = latexMeasurer,
+            widgetRenderers = widgetRenderers,
             density = density,
             textMeasurer = textMeasurer,
         )

@@ -98,7 +98,7 @@ class InlineFlowLayoutCacheTest {
         densityBits = 1f.toBits(),
         fontScaleBits = 1f.toBits(),
         textMeasurerIdentity = collaborator,
-        latexMeasurerIdentity = collaborator,
+        widgetRenderersIdentity = collaborator,
         onLinkClickIdentity = collaborator,
         onFootnoteClickIdentity = collaborator,
     )

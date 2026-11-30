@@ -16,8 +16,8 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.hrm.latex.renderer.measure.LatexMeasurerState
-import com.hrm.latex.renderer.measure.rememberLatexMeasurer
+import com.hrm.markdown.renderer.MarkdownWidgetRenderers
+import com.hrm.markdown.renderer.rememberMarkdownWidgetRenderers
 import com.hrm.latex.renderer.model.LatexConfig
 import com.hrm.latex.renderer.model.systemLatexFontFamilies
 import com.hrm.markdown.parser.MarkdownParser
@@ -57,19 +57,19 @@ class InlineFlowMixedContentTest {
             val registry = MarkdownDirectiveRegistry(listOf(badgePlugin {}))
             val theme = ResolvedMarkdownStyle()
             lateinit var measurer: TextMeasurer
-            lateinit var latex: LatexMeasurerState
+            lateinit var latex: MarkdownWidgetRenderers
             lateinit var density: Density
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(1f, scale)) {
                     measurer = rememberTextMeasurer()
-                    latex = rememberLatexMeasurer(latexConfig)
+                    latex = rememberMarkdownWidgetRenderers(latexConfig)
                     density = LocalDensity.current
                 }
             }
             runOnIdle {
                 val result = buildInlineRenderResultFromModel(
                     paragraph.inline, theme, theme.bodyStyle, registry,
-                    latexMeasurer = latex, density = density, textMeasurer = measurer,
+                    widgetRenderers = latex, density = density, textMeasurer = measurer,
                 )
                 assertEquals(1, result.inlineMathBuildRequests)
                 for (width in listOf(120f, 260.5f, 380f)) {

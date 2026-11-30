@@ -18,6 +18,7 @@ internal class InlineRenderResultCache(
         stableId: Long,
         contentRevision: Long,
         style: TextStyle,
+        widgetConstraints: InlineWidgetConstraints = InlineWidgetConstraints.Unconstrained,
         compute: () -> InlineRenderResult,
     ): InlineRenderResult {
         val key = InlineRenderResultCacheKey(
@@ -25,6 +26,7 @@ internal class InlineRenderResultCache(
             stableId = stableId,
             contentRevision = contentRevision,
             styleIdentity = StructuralIdentity.of(style),
+            widgetConstraints = widgetConstraints,
         )
         return cache.getOrPut(key, compute)
     }
@@ -42,6 +44,7 @@ internal class InlineRenderResultCache(
         val stableId: Long,
         val contentRevision: Long,
         val styleIdentity: StructuralIdentity,
+        val widgetConstraints: InlineWidgetConstraints,
     )
 
     private companion object {

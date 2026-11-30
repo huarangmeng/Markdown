@@ -18,6 +18,7 @@ internal class InlineFlowLayoutCache(
         widthPx: Float,
         maxLines: Int,
         style: TextStyle,
+        widgetConstraints: InlineWidgetConstraints = InlineWidgetConstraints.Unconstrained,
         compute: () -> InlineFlowLayout,
     ): InlineFlowLayout {
         val key = InlineFlowLayoutCacheKey(
@@ -26,6 +27,7 @@ internal class InlineFlowLayoutCache(
             widthBits = widthPx.toBits(),
             maxLines = maxLines,
             styleIdentity = StructuralIdentity.of(style),
+            widgetConstraints = widgetConstraints,
         )
         return cache.getOrPut(key, compute)
     }
@@ -44,6 +46,7 @@ internal class InlineFlowLayoutCache(
         val widthBits: Int,
         val maxLines: Int,
         val styleIdentity: StructuralIdentity,
+        val widgetConstraints: InlineWidgetConstraints,
     )
 
     private companion object {

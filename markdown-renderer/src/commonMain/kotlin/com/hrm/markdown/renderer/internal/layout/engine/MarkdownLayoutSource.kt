@@ -96,6 +96,7 @@ internal class MarkdownBlockLayoutCache(
         val epoch: InlineLayoutEpoch,
         val codeBlockHeaderHeightBits: Int,
         val tableToolbarHeightBits: Int,
+        val codeBlockPluginStreaming: Boolean,
     )
 
     private val values = LinkedHashMap<Key, InternalLayoutBlockModel>()
@@ -110,7 +111,10 @@ internal class MarkdownBlockLayoutCache(
         environment: LayoutEnvironment,
         compute: () -> InternalLayoutBlockModel,
     ): InternalLayoutBlockModel {
-        val componentKinds = if (environment.codeBlockHeaderHeightPx == 0f && environment.tableToolbarHeightPx == 0f) 0 else block.componentKinds()
+        val codeBlockPluginStreaming = environment.isStreaming && environment.widgetRenderers.codeBlock != null
+        val componentKinds = if (environment.codeBlockHeaderHeightPx == 0f &&
+            environment.tableToolbarHeightPx == 0f && !codeBlockPluginStreaming
+        ) 0 else block.componentKinds()
         val key = Key(
             // 不可变 IR 的引用同时覆盖目录、标题编号等全文派生语义，以及含这些语义的容器。
             // 增量拼接保留稳定块的同一引用；下面的版本字段继续承担哈希分布，避免扫描块内容。
@@ -125,6 +129,7 @@ internal class MarkdownBlockLayoutCache(
             epoch = environment.inlineLayoutEpoch,
             codeBlockHeaderHeightBits = if (componentKinds and 1 != 0) environment.codeBlockHeaderHeightPx.toBits() else 0,
             tableToolbarHeightBits = if (componentKinds and 2 != 0) environment.tableToolbarHeightPx.toBits() else 0,
+            codeBlockPluginStreaming = codeBlockPluginStreaming && componentKinds and 1 != 0,
         )
         values[key]?.let {
             hitCount++

@@ -6,7 +6,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
-import com.hrm.latex.renderer.measure.rememberLatexMeasurer
+import com.hrm.markdown.renderer.rememberMarkdownWidgetRenderers
 import com.hrm.markdown.parser.MarkdownParser
 import com.hrm.markdown.renderer.DiagramHostRegistry
 import com.hrm.markdown.renderer.MarkdownRenderOptions
@@ -53,7 +53,7 @@ class HtmlBlockLayoutEngineTest {
                 blockSpacing = with(density) { theme.layout.blockSpacing.toPx() },
                 density = density,
                 textMeasurer = rememberTextMeasurer(),
-                latexMeasurer = rememberLatexMeasurer(),
+                widgetRenderers = rememberMarkdownWidgetRenderers(),
                 diagramHostRegistry = DiagramHostRegistry(),
             )
         }
@@ -112,7 +112,7 @@ class HtmlBlockLayoutEngineTest {
                 blockSpacing = with(density) { theme.layout.blockSpacing.toPx() },
                 density = density,
                 textMeasurer = rememberTextMeasurer(),
-                latexMeasurer = rememberLatexMeasurer(),
+                widgetRenderers = rememberMarkdownWidgetRenderers(),
                 diagramHostRegistry = DiagramHostRegistry(),
                 layoutDirection = LayoutDirection.Rtl,
             )
