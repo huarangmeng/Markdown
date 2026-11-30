@@ -471,6 +471,7 @@ class MarkdownTextSearchLifecycleTest {
         var observedController: MarkdownSelectionController? = null
         lateinit var viewport: LayoutCoordinates
         var menuCalls = 0
+        val imagePlugin = testImagePlugin { _, modifier -> Box(modifier.height(500.dp).background(Color.Blue)) }
 
         @Composable
         fun Content() {
@@ -497,9 +498,9 @@ class MarkdownTextSearchLifecycleTest {
                                 }
                                 Box(Modifier.height(32.dp))
                             },
-                            image = { _, modifier -> Box(modifier.height(500.dp).background(Color.Blue)) },
                             selectionToolbar = { _, _ -> SideEffect { menuCalls++ } },
                         ),
+                        directivePlugins = listOf(imagePlugin),
                     )
                 }
                 if (internalScroll) content()

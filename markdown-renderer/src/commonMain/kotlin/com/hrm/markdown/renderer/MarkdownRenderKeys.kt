@@ -16,4 +16,7 @@ object MarkdownRenderKeys {
 
     /** Renders inline code spans. */
     val InlineCode = MarkdownPluginKey<MarkdownInlineCodeRenderer>("markdown.render.inline-code")
+
+    /** Loads and paints images, including safe HTML images and the image in a Figure. */
+    val Image = MarkdownPluginKey<MarkdownImageRenderer>("markdown.render.image")
 }

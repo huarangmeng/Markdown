@@ -25,7 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.hrm.markdown.renderer.Markdown
-import com.hrm.markdown.renderer.MarkdownComponents
+import com.hrm.markdown.preview.plugins.previewImagePlugin
 
 private const val FillingWidgetUrl = "preview://fill"
 private const val ScrollingWidgetUrl = "preview://scroll"
@@ -56,6 +56,14 @@ ${'$'}$longInlineFormula${'$'}
 
 组件前 ![自带滚动](preview://scroll =900x56) 组件后：页面应保持可纵向滚动。
 """.trimIndent()
+
+private val overflowImagePlugin = previewImagePlugin { data, modifier ->
+    when (data.url) {
+        FillingWidgetUrl -> FillingInlineWidget(modifier)
+        ScrollingWidgetUrl -> ScrollingInlineWidget(modifier)
+        else -> Text(data.altText, modifier = modifier)
+    }
+}
 
 internal val inlineOverflowPreviewGroup = PreviewGroup(
     id = "inline_overflow_scroll",
@@ -101,14 +109,7 @@ private fun InlineOverflowPreview() {
             Markdown(
                 markdown = inlineOverflowMarkdown,
                 modifier = Modifier.fillMaxSize(),
-                // Fixed image dimensions provide real inline slots; all demo content is local.
-                components = MarkdownComponents(image = { data, modifier ->
-                    when (data.url) {
-                        FillingWidgetUrl -> FillingInlineWidget(modifier)
-                        ScrollingWidgetUrl -> ScrollingInlineWidget(modifier)
-                        else -> Text(data.altText, modifier = modifier)
-                    }
-                }),
+                directivePlugins = listOf(overflowImagePlugin),
             )
         }
     }

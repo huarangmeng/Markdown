@@ -56,7 +56,7 @@ import com.hrm.markdown.runtime.MarkdownSourceMap
  * 输入结束时设为 `false` 以完成解析。若插件输入转换器不支持流式处理，则回退为全文解析。
  * @param state 用于观察滚动、跳转文档块和清除选区的状态，默认通过 [rememberMarkdownState] 创建。
  * 块索引对应顶层 Markdown 块，不包含头尾插槽；[enableScroll] 为 `false` 时滚动请求返回 `false`。
- * @param components 头尾内容、代码块和表格的附加插槽、图片绘制与告示图标等可选组件设置。
+ * @param components 头尾内容、代码块和表格的附加插槽以及告示图标等可选组件设置。
  * 代码块和表格插槽通过 [MarkdownBlockSlot] 声明高度；默认使用 [MarkdownComponents.Default]。
  * @param interactions 链接、引用、图片和代码 Token 的点击回调。未提供链接回调时使用平台 URI 处理器打开链接，
  * 其余事件通过对应回调处理。默认使用 [MarkdownInteractions.Default]，回调更新不重启解析或流式会话。
@@ -162,7 +162,7 @@ fun Markdown(
  * 增量解析及解析会话由调用方管理。
  * @param state 用于观察滚动、跳转文档块和清除选区的状态，默认通过 [rememberMarkdownState] 创建。
  * 块索引对应顶层 Markdown 块，不包含头尾插槽；[enableScroll] 为 `false` 时滚动请求返回 `false`。
- * @param components 头尾内容、代码块和表格的附加插槽、图片绘制与告示图标等可选组件设置。
+ * @param components 头尾内容、代码块和表格的附加插槽以及告示图标等可选组件设置。
  * 代码块和表格插槽通过 [MarkdownBlockSlot] 声明高度；默认使用 [MarkdownComponents.Default]。
  * @param interactions 链接、引用、图片和代码 Token 的点击回调。未提供链接回调时使用平台 URI 处理器打开链接，
  * 其余事件通过对应回调处理。默认使用 [MarkdownInteractions.Default]，回调更新不重新布局文档。

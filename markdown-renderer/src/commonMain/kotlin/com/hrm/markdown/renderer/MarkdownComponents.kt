@@ -35,8 +35,6 @@ data class MarkdownComponents(
     val footer: (@Composable () -> Unit)? = null,
     val codeBlockHeader: MarkdownBlockSlot<MarkdownCodeBlockInfo>? = null,
     val tableToolbar: MarkdownBlockSlot<MarkdownTableInfo>? = null,
-    /** Optional image loader/painter; image click handling is supplied through interactions. */
-    val image: MarkdownImageRenderer? = null,
     val admonitionIcons: Map<String, String> = mapOf("NOTE" to "ℹ️", "TIP" to "💡", "IMPORTANT" to "❗", "WARNING" to "⚠️", "CAUTION" to "🔴"),
     /**
      * 自定义选区工具栏：提供后替换平台 TextToolbar（复制/全选），选区完成时以

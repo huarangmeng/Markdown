@@ -71,7 +71,7 @@ Full CommonMark HTML parsing/export, safe Compose rendering for common inline an
 
 ### Installation
 
-Starting with `1.7.0`, the mainline is built with Kotlin **2.4.21** and Compose Multiplatform **1.12.2**. Android consumers need **compileSdk 37 or later**. The current mainline integrates LaTeX `1.8.1`, CodeHigh `1.3.0`, and Diagram `1.1.0`.
+Starting with `1.7.0`, the mainline is built with Kotlin **2.4.21** and Compose Multiplatform **1.12.2**. Android consumers need **compileSdk 37 or later**.
 
 For projects on the earlier toolchain, use **`1.6.3`**, the final release built with Kotlin **2.4.0**, Compose Multiplatform **1.11.1**, and **compileSdk 36**. Its source and release workflow are preserved on [release-1.6.3](https://github.com/huarangmeng/Markdown/tree/release-1.6.3); the mainline no longer maintains that toolchain. Pin all Markdown modules to `1.6.3` when using it.
 
@@ -381,7 +381,7 @@ Markdown(
 )
 ```
 
-The host implements `runCode`. Images use Coil by default; customize them with `components.image`. `event.gallery` provides the document image gallery.
+The host implements `runCode`. Images use Coil by default; customize them with `MarkdownRenderKeys.Image`. `event.gallery` provides the document image gallery.
 
 Keep slot content within its declared height; toolbar text is excluded from Markdown copy. `MarkdownTableInfo.rowCount` includes the header row.
 
@@ -504,10 +504,10 @@ Code settings reuse codehigh's `CodeColors`, `CodeTypography`, and `CodeLayout`,
 | Internal scroll and selection | `enableScroll`, `enableSelection` |
 | Generation in progress | `isStreaming` |
 | Link, citation, image, and code-token handlers | `interactions = MarkdownInteractions(...)` |
-| Header/footer, image renderer, code/table chrome, admonition icons | `components = MarkdownComponents(...)` |
+| Header/footer, code/table chrome, admonition icons | `components = MarkdownComponents(...)` |
 | Code appearance (native codehigh types) | `codeColors`, `codeTypography`, `codeLayout` |
 | LaTeX and diagram settings | `latexConfig`, `diagramTheme` |
-| Directive extensions | `directivePlugins` |
+| Directive extensions and renderer replacements | `directivePlugins` |
 
 `onCodeTokenClick` receives codehigh's `CodeToken`; its `range` is relative to the containing code block.
 
@@ -736,21 +736,37 @@ on its own line. `MarkdownHtml.render` continues to pass raw HTML through when e
 
 ## 🖼️ Custom Image Rendering
 
-Built-in Coil3 handles images automatically. Need custom rendering? Easy:
+Coil3 loads images by default. Register a `MarkdownImageRenderer` through `directivePlugins` to choose a custom loader or painter.
 
 ```kotlin
-Markdown(
-    markdown = markdownText,
-    components = MarkdownComponents(image = { data, modifier ->
-        // data.url, data.altText, data.width, data.height available
-        AsyncImage(
-            model = data.url,
-            contentDescription = data.altText,
-            modifier = modifier,
-        )
-    }),
-)
+import coil3.compose.AsyncImage
+import com.hrm.markdown.renderer.Markdown
+import com.hrm.markdown.renderer.MarkdownImageRenderer
+import com.hrm.markdown.renderer.MarkdownRenderKeys
+import com.hrm.markdown.runtime.MarkdownDirectivePlugin
+import com.hrm.markdown.runtime.MarkdownPluginRegistrar
+
+val imagePlugin = object : MarkdownDirectivePlugin {
+    override val id = "app-image"
+
+    override fun registerReplacements(registrar: MarkdownPluginRegistrar) {
+        val renderer: MarkdownImageRenderer = { data, modifier ->
+            AsyncImage(
+                model = data.url,
+                contentDescription = data.altText,
+                modifier = modifier,
+            )
+        }
+        registrar.replace(MarkdownRenderKeys.Image, renderer)
+    }
+}
+
+Markdown(markdown = markdownText, directivePlugins = listOf(imagePlugin))
 ```
+
+The plugin receives the URL, alt text, title, dimensions, and attributes for Markdown images,
+safe HTML images, and images in figures. Apply the supplied modifier to the rendered content.
+Markdown handles inline image placement and dispatches `MarkdownInteractions.onImageClick`.
 
 Supports size specification in Markdown:
 ```markdown

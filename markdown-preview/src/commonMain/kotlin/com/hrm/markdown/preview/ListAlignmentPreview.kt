@@ -22,7 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hrm.markdown.renderer.Markdown
-import com.hrm.markdown.renderer.MarkdownComponents
+import com.hrm.markdown.preview.plugins.previewImagePlugin
 import com.hrm.markdown.renderer.MarkdownTypography
 
 private val listAlignmentMarkdown = """
@@ -79,6 +79,19 @@ private val listAlignmentMarkdown = """
   图片开头保持顶部对齐。
 """.trimIndent()
 
+private val listImagePlugin = previewImagePlugin { data, modifier ->
+    Box(
+        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = data.altText,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
 internal val listAlignmentPreviewGroup = PreviewGroup(
     id = "list_alignment",
     title = "列表对齐回归",
@@ -126,18 +139,7 @@ private fun ListAlignmentPreview() {
                 markdown = listAlignmentMarkdown,
                 modifier = Modifier.fillMaxSize(),
                 typography = typography.copy(text = typography.text.copy(fontSize = fontSize, lineHeight = fontSize * 1.5f)),
-                components = MarkdownComponents(image = { data, modifier ->
-                    Box(
-                        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = data.altText,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }),
+                directivePlugins = listOf(listImagePlugin),
             )
         }
     }

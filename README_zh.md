@@ -71,7 +71,7 @@
 
 ### 安装
 
-从 `1.7.0` 起，主线使用 Kotlin **2.4.21** 和 Compose Multiplatform **1.12.2** 构建，Android 使用方需要 **compileSdk 37 或更高版本**。当前主线集成 LaTeX `1.8.1`、CodeHigh `1.3.0` 和 Diagram `1.1.0`。
+从 `1.7.0` 起，主线使用 Kotlin **2.4.21** 和 Compose Multiplatform **1.12.2** 构建，Android 使用方需要 **compileSdk 37 或更高版本**。
 
 需要继续使用较低版本工具链的项目，请切换到 **`1.6.3`**：这是使用 Kotlin **2.4.0**、Compose Multiplatform **1.11.1** 和 **compileSdk 36** 构建的最后一个版本。源码和发布流程保留在 [release-1.6.3](https://github.com/huarangmeng/Markdown/tree/release-1.6.3) 分支，后续主线不再维护该工具链。使用时请将所有 Markdown 模块统一固定为 `1.6.3`。
 
@@ -374,7 +374,7 @@ Markdown(
 )
 ```
 
-`runCode` 由宿主应用实现。图片默认使用 Coil 加载，可通过 `components.image` 自定义；`event.gallery` 提供文档图片图集。
+`runCode` 由宿主应用实现。图片默认使用 Coil 加载，可通过 `MarkdownRenderKeys.Image` 自定义；`event.gallery` 提供文档图片图集。
 
 插槽内容应保持在声明高度内，工具栏文字不计入 Markdown 复制内容。`MarkdownTableInfo.rowCount` 包含表头行。
 
@@ -496,10 +496,10 @@ Markdown(
 | 内部滚动、文本选择 | `enableScroll`、`enableSelection` |
 | 流式生成状态 | `isStreaming` |
 | 链接、引用、图片与代码 Token 点击 | `interactions = MarkdownInteractions(...)` |
-| 头尾插槽、图片渲染、代码/表格工具栏、告示图标 | `components = MarkdownComponents(...)` |
+| 头尾插槽、代码/表格工具栏、告示图标 | `components = MarkdownComponents(...)` |
 | 代码外观（codehigh 原生类型） | `codeColors`、`codeTypography`、`codeLayout` |
 | 公式与图表配置 | `latexConfig`、`diagramTheme` |
-| 指令插件 | `directivePlugins` |
+| 指令插件与渲染替换 | `directivePlugins` |
 
 `onCodeTokenClick` 接收 codehigh 的 `CodeToken`，其中 `range` 相对于当前代码块。
 
@@ -722,21 +722,36 @@ HTML，不进行半截渲染。
 
 ## 🖼️ 自定义图片渲染
 
-内置 Coil3 自动处理图片加载。需要自定义渲染？很简单：
+图片默认由 Coil3 加载。要替换加载或绘制实现，通过 `directivePlugins` 注册 `MarkdownImageRenderer`。
 
 ```kotlin
-Markdown(
-    markdown = markdownText,
-    components = MarkdownComponents(image = { data, modifier ->
-        // data.url, data.altText, data.width, data.height 均可获取
-        AsyncImage(
-            model = data.url,
-            contentDescription = data.altText,
-            modifier = modifier,
-        )
-    }),
-)
+import coil3.compose.AsyncImage
+import com.hrm.markdown.renderer.Markdown
+import com.hrm.markdown.renderer.MarkdownImageRenderer
+import com.hrm.markdown.renderer.MarkdownRenderKeys
+import com.hrm.markdown.runtime.MarkdownDirectivePlugin
+import com.hrm.markdown.runtime.MarkdownPluginRegistrar
+
+val imagePlugin = object : MarkdownDirectivePlugin {
+    override val id = "app-image"
+
+    override fun registerReplacements(registrar: MarkdownPluginRegistrar) {
+        val renderer: MarkdownImageRenderer = { data, modifier ->
+            AsyncImage(
+                model = data.url,
+                contentDescription = data.altText,
+                modifier = modifier,
+            )
+        }
+        registrar.replace(MarkdownRenderKeys.Image, renderer)
+    }
+}
+
+Markdown(markdown = markdownText, directivePlugins = listOf(imagePlugin))
 ```
+
+Markdown 图片、安全 HTML 图片和 Figure 中的图片共用此入口。回调会收到 URL、替代文本、标题、
+尺寸和属性，绘制时应用传入的 Modifier。Markdown 负责行内占位，并分发 `MarkdownInteractions.onImageClick`。
 
 支持在 Markdown 中指定图片尺寸：
 ```markdown

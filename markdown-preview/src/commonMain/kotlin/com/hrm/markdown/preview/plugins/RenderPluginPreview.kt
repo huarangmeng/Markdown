@@ -25,7 +25,7 @@ private const val formulaMarkdown = "行内分式 \$\\frac{1}{2}\$ 与正文对�
 internal val renderPluginPreviewGroup = PreviewGroup(
     id = "render_plugins",
     title = "渲染插件",
-    description = "替换公式、代码块与行内代码的渲染",
+    description = "替换公式、代码和图片的渲染",
     items = listOf(
         PreviewItem(
             id = "math_render_plugin",
@@ -78,5 +78,6 @@ internal val renderPluginPreviewGroup = PreviewGroup(
             },
         ),
         codePluginPreviewItem,
+        imagePluginPreviewItem,
     ),
 )

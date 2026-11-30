@@ -31,6 +31,7 @@ class MarkdownPreviewTest {
             "plugin_directive_html",
             "math_render_plugin",
             "code_render_plugin",
+            "image_render_plugin",
         )))
     }
 

@@ -161,16 +161,17 @@ class MarkdownExtensionRenderingTest {
     }
 
     @Test
-    fun should_wrap_custom_images_and_resolve_gallery_with_selection_disabled() = runComposeUiTest {
+    fun should_wrap_plugin_images_and_resolve_gallery_with_selection_disabled() = runComposeUiTest {
         var event: MarkdownImageClickEvent? = null
         val document = MarkdownParser().parse("prefix ![first](same.png) ![second](same.png)")
+        val plugin = testImagePlugin { data, modifier -> BasicText(data.altText, modifier) }
         setContent {
             Markdown(
                 document,
                 enableScroll = false,
                 enableSelection = false,
                 interactions = MarkdownInteractions(onImageClick = { event = it }),
-                components = MarkdownComponents(image = { data, modifier -> BasicText(data.altText, modifier) }),
+                directivePlugins = listOf(plugin),
             )
         }
         waitForIdle()
@@ -180,6 +181,55 @@ class MarkdownExtensionRenderingTest {
         assertEquals(1, click.gallery.initialIndex)
         assertEquals(2, click.gallery.images.size)
         assertTrue(assertNotNull(click.anchorBoundsInWindow).width > 0)
+    }
+
+    @Test
+    fun should_pass_markdown_html_and_figure_images_to_the_same_plugin() = runComposeUiTest {
+        val document = MarkdownParser().parse("""
+            Before ![inline](preview://inline =64x30) and <img src="https://example.com/safe.png" alt="html" width="56" height="24"> after.
+
+            ![figure](preview://figure =120x64)
+        """.trimIndent())
+        val images = linkedMapOf<String, MarkdownImageData>()
+        val plugin = testImagePlugin { data, modifier ->
+            SideEffect { images[data.altText] = data }
+            BasicText("Plugin ${data.altText}", modifier)
+        }
+
+        setContent {
+            Markdown(document, enableScroll = false, enableSelection = false, directivePlugins = listOf(plugin))
+        }
+
+        for (altText in listOf("inline", "html", "figure")) {
+            onNodeWithText("Plugin $altText", useUnmergedTree = true).assertExists()
+        }
+        runOnIdle {
+            assertEquals(setOf("inline", "html", "figure"), images.keys)
+            assertEquals(64, images.getValue("inline").width)
+            assertEquals(24, images.getValue("html").height)
+            assertEquals(120, images.getValue("figure").width)
+        }
+    }
+
+    @Test
+    fun should_restore_coil_when_the_image_plugin_is_removed() = runComposeUiTest {
+        val document = MarkdownParser().parse("Before ![sample](preview://sample =64x30) after")
+        val plugin = testImagePlugin { _, modifier -> BasicText("Plugin image", modifier) }
+        var enabled by mutableStateOf(true)
+
+        setContent {
+            Markdown(
+                document,
+                enableScroll = false,
+                enableSelection = false,
+                directivePlugins = if (enabled) listOf(plugin) else emptyList(),
+            )
+        }
+
+        onNodeWithText("Plugin image").assertExists()
+        runOnIdle { enabled = false }
+        onNodeWithText("Plugin image").assertDoesNotExist()
+        onNodeWithContentDescription("sample", useUnmergedTree = true).assertExists()
     }
 
     @Test

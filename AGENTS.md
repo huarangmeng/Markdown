@@ -65,7 +65,8 @@ Benchmark commands and baseline maintenance live in [markdown-benchmark/AGENTS.m
   implementations without changing the parser publication or compiled IR. Use prepared widget
   geometry and content together through measurement and painting. Keep renderer-specific request
   types at the capability boundary. Resolve widget renderers once per document and preserve
-  existing CodeHigh and LaTeX behavior through their default adapters.
+  existing CodeHigh and LaTeX behavior through their default adapters. Paint-only image
+  replacements reuse the existing image slot and interaction wrapper.
 - `Markdown(document = ...)` consumes current parser publications. Flavour transformations finish
   before publication; published ASTs reject external writes. Render compilation applies verified
   publication splices and retains immutable IR, with identities independent of source coordinates.

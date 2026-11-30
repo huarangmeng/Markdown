@@ -53,43 +53,16 @@ data class MarkdownImageData(
 }
 
 /**
- * 图片渲染器的类型别名。
- * 外部可以通过提供自定义实现来替换默认的图片加载逻辑。
+ * The Compose callback that loads and paints a Markdown image. Register it with
+ * [MarkdownRenderKeys.Image]. Apply the supplied [Modifier] to the rendered content.
+ * Markdown lays out the image slot and dispatches [MarkdownInteractions.onImageClick].
  */
 typealias MarkdownImageRenderer = @Composable (data: MarkdownImageData, modifier: Modifier) -> Unit
 
-/**
- * 用于在组件树中传递自定义图片渲染器的 CompositionLocal。
- *
- * 默认值为 null，表示使用内置 Coil 渲染器。
- * 外部调用者可以通过 [Markdown] 的 `components.image` 插槽提供自定义实现，
- * 例如使用 Coil、Kamel、Ktor 等图片加载库。
- *
- * 使用示例：
- * ```kotlin
- * Markdown(
- *     markdown = "![alt](https://example.com/image.png =200x300)",
- *     components = MarkdownComponents(image = { data, modifier ->
- *         // 使用 Coil 或其他图片加载库
- *         AsyncImage(
- *             model = data.url,
- *             contentDescription = data.altText,
- *             modifier = modifier,
- *         )
- *     }),
- * )
- * ```
- */
+/** A replacement chosen for the current document. Null selects the built-in Coil renderer. */
 internal val LocalImageRenderer = compositionLocalOf<MarkdownImageRenderer?> { null }
 
-/**
- * 默认的图片渲染组件。
- *
- * 使用 Coil3 的 [AsyncImage] 从网络或本地加载图片。
- * 加载过程中显示 loading 指示器，加载失败时显示替代文本。
- *
- * 外部使用者也可通过 [Markdown] 的 `components.image` 插槽传入自定义图片加载实现来覆盖此行为。
- */
+/** Loads the image with Coil3 and supplies a description for accessibility. */
 @Composable
 internal fun DefaultMarkdownImage(
     data: MarkdownImageData,

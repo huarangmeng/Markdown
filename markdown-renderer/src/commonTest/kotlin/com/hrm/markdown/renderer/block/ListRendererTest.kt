@@ -41,10 +41,11 @@ import com.hrm.markdown.parser.ast.ListBlock
 import com.hrm.markdown.renderer.LocalMarkdownWidgetRenderers
 import com.hrm.markdown.renderer.LocalMarkdownStyle
 import com.hrm.markdown.renderer.Markdown
-import com.hrm.markdown.renderer.MarkdownComponents
 import com.hrm.markdown.renderer.MarkdownRenderOptions
 import com.hrm.markdown.renderer.ResolvedMarkdownStyle
 import com.hrm.markdown.renderer.rememberMarkdownWidgetRenderers
+import com.hrm.markdown.renderer.testImagePlugin
+import com.hrm.markdown.runtime.MarkdownDirectivePlugin
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -148,7 +149,7 @@ class ListRendererTest {
     @Test
     fun should_keepCheckboxAtTop_when_taskStartsWithImage() = runComposeUiTest {
         setContent {
-            ListSample("- [x] ![任务图片](preview://image)\n\n  图片后的正文", components = MarkdownComponents(image = { _, modifier ->
+            ListSample("- [x] ![任务图片](preview://image)\n\n  图片后的正文", directivePlugins = listOf(testImagePlugin { _, modifier ->
                 Box(modifier.height(72.dp).testTag("task-image"))
             }))
         }
@@ -208,7 +209,7 @@ class ListRendererTest {
             "- ![列表图片](preview://image) 图片之后的同段说明",
         )) runComposeUiTest {
             setContent {
-                ListSample(markdown, components = MarkdownComponents(image = { _, modifier ->
+                ListSample(markdown, directivePlugins = listOf(testImagePlugin { _, modifier ->
                     Box(modifier.height(72.dp).testTag("list-image"))
                 }))
             }
@@ -277,7 +278,7 @@ private fun ListSample(
     width: Int = 360,
     style: TextStyle = ResolvedMarkdownStyle().bodyStyle,
     enableScroll: Boolean = false,
-    components: MarkdownComponents = MarkdownComponents.Default,
+    directivePlugins: List<MarkdownDirectivePlugin> = emptyList(),
     density: Density = Density(1f),
 ) {
     val document = remember(markdown) { MarkdownParser().parse(markdown) }
@@ -292,7 +293,7 @@ private fun ListSample(
                 diagramTheme = ResolvedMarkdownStyle().copy(typography = MarkdownTypography(text = style)).diagramTheme,
                 enableScroll = enableScroll,
                 enableSelection = false,
-                components = components,
+                directivePlugins = directivePlugins,
             )
         }
     }

@@ -224,7 +224,6 @@ internal fun MarkdownDocumentRenderer(
                         onFootnoteClick = navigationController.onFootnoteClick,
                         onFootnoteBackClick = navigationController.onFootnoteBackClick,
                         footnoteNavigationState = navigationController.footnoteNavigationState,
-                        imageContent = components.image,
                         config = config,
                         isStreaming = isStreaming,
                         directiveRegistry = directiveRegistry,
