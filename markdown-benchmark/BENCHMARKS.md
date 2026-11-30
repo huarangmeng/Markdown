@@ -13,6 +13,7 @@ Execution and budget rules are in [AGENTS.md](AGENTS.md). Paths below are relati
 | `parserCallSampleTimeBenchmark` | Closed-loop individual-call latency at fixed 100 / 1,000 / 10,000 paragraphs; lazy / materialized existing AST | `build/reports/parser-call-sample-time/results.json` |
 | `growingBlockStreamingBenchmark` | Repeated small appends to one growing block, with optional consumption after each commit | stdout CSV plus `#` metadata |
 | `inlineFlowLayoutBenchmark` | Actual renderer text flow at 1,000–32,000 characters, with and without inline placeholders | stdout CSV plus `#` metadata |
+| `tableLayoutBenchmark` | Actual renderer layout of six-column tables with 64–1024 data rows and warmed caches | stdout CSV with median time and current-thread allocated bytes |
 | `:markdown-renderer:renderCompilerScalingBenchmark` | Parser commits and real render-model compilation at 100 / 1,000 / 10,000 stable paragraphs | stdout CSV plus `#` metadata |
 
 JMH AverageTime percentiles describe iteration means. The scaling harnesses instead report empirical

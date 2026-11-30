@@ -31,6 +31,10 @@ internal enum class SafeBlockHtmlRole {
     HEADING,
     BLOCK_QUOTE,
     CODE_BLOCK,
+    LIST,
+    DEFINITION_LIST,
+    TABLE,
+    FIGURE,
     THEMATIC_BREAK,
 }
 
@@ -53,7 +57,8 @@ internal object SafeHtmlPolicy {
         val name = token.name.orEmpty()
         return when (name) {
             "strong", "b" -> plainSpan(token, SpanMark("strong"))
-            "em", "i" -> plainSpan(token, SpanMark("emphasis"))
+            "em", "i", "cite", "dfn", "var" -> plainSpan(token, SpanMark("emphasis"))
+            "small" -> plainSpan(token, SpanMark("small"))
             "del", "s", "strike" -> plainSpan(token, SpanMark("strikethrough"))
             "mark" -> plainSpan(token, SpanMark("highlight"))
             "sup" -> plainSpan(token, SpanMark("superscript"))
@@ -61,7 +66,9 @@ internal object SafeHtmlPolicy {
             "ins" -> plainSpan(token, SpanMark("inserted"))
             "u" -> plainSpan(token, SpanMark("underline"))
             "code" -> plainSpan(token, SpanMark("html_code"))
+            "samp" -> plainSpan(token, SpanMark("sample"))
             "kbd" -> plainSpan(token, SpanMark("kbd"))
+            "abbr" -> abbreviation(token)
             "span" -> styledSpan(token)
             "a" -> anchor(token)
             "br" -> if (token.attributes.isEmpty()) SafeInlineHtmlAction.LineBreak else null
@@ -85,12 +92,16 @@ internal object SafeHtmlPolicy {
         if (!HtmlTagCategories.isHtmlBlockElement(name)) return null
 
         val role = when (name) {
-            "article", "center", "div", "footer", "header", "main", "section" ->
+            "article", "aside", "center", "div", "footer", "header", "hgroup", "main", "nav", "section" ->
                 SafeBlockHtmlRole.CONTAINER
             "p" -> SafeBlockHtmlRole.PARAGRAPH
             "h1", "h2", "h3", "h4", "h5", "h6" -> SafeBlockHtmlRole.HEADING
             "blockquote" -> SafeBlockHtmlRole.BLOCK_QUOTE
             "pre" -> SafeBlockHtmlRole.CODE_BLOCK
+            "ul", "ol" -> SafeBlockHtmlRole.LIST
+            "dl" -> SafeBlockHtmlRole.DEFINITION_LIST
+            "table" -> SafeBlockHtmlRole.TABLE
+            "figure" -> SafeBlockHtmlRole.FIGURE
             "hr" -> SafeBlockHtmlRole.THEMATIC_BREAK
             else -> return null
         }
@@ -101,9 +112,17 @@ internal object SafeHtmlPolicy {
                 null
             }
         }
+        if (role == SafeBlockHtmlRole.LIST) {
+            // The list compiler validates the ordered list's start attribute.
+            if (token.kind != HtmlTagKind.OPENING) return null
+            return SafeBlockHtmlAction(role, inheritedAlignment)
+        }
         if (role == SafeBlockHtmlRole.HEADING ||
             role == SafeBlockHtmlRole.BLOCK_QUOTE ||
-            role == SafeBlockHtmlRole.CODE_BLOCK
+            role == SafeBlockHtmlRole.CODE_BLOCK ||
+            role == SafeBlockHtmlRole.DEFINITION_LIST ||
+            role == SafeBlockHtmlRole.TABLE ||
+            role == SafeBlockHtmlRole.FIGURE
         ) {
             return if (token.kind == HtmlTagKind.OPENING && token.attributes.isEmpty()) {
                 SafeBlockHtmlAction(
@@ -190,6 +209,13 @@ internal object SafeHtmlPolicy {
         )
     }
 
+    private fun abbreviation(token: HtmlTagToken): SafeInlineHtmlAction? {
+        if (token.kind != HtmlTagKind.OPENING || token.attributes.keys.any { it != "title" }) return null
+        val title = token.attributes["title"]?.takeIf { it.isNotBlank() }
+            ?: return SafeInlineHtmlAction.Span(emptyList())
+        return SafeInlineHtmlAction.Span(listOf(SpanMark("abbreviation", payload = mapOf("fullText" to title))))
+    }
+
     private fun image(token: HtmlTagToken): SafeInlineHtmlAction? {
         if (token.attributes.keys.any { it !in IMAGE_ATTRIBUTES }) return null
         val source = token.attributes["src"]?.trim().orEmpty()
@@ -255,8 +281,8 @@ internal object SafeHtmlPolicy {
     }
 
     private val INLINE_CONTAINER_TAGS = setOf(
-        "strong", "b", "em", "i", "del", "s", "strike", "mark", "sup", "sub",
-        "ins", "u", "code", "kbd", "span", "a",
+        "strong", "b", "em", "i", "cite", "dfn", "var", "small", "del", "s", "strike", "mark", "sup", "sub",
+        "ins", "u", "code", "samp", "kbd", "abbr", "span", "a",
     )
     private val INLINE_TAGS = INLINE_CONTAINER_TAGS + setOf("br", "img")
     // SPAN_ATTRIBUTES 不再作为拒绝依据：未知属性一律作为不透明数据透传。

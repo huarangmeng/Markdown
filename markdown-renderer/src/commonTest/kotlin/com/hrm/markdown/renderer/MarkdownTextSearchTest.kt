@@ -113,6 +113,17 @@ class MarkdownTextSearchTest {
     }
 
     @Test
+    fun should_index_colspan_text_once_and_keep_adjacent_cells_separate() {
+        val index = index("<table><tr><th colspan=\"2\">Combined heading</th></tr>" +
+            "<tr><td>left</td><td>right</td></tr></table>")
+        val match = index.findTextMatches("Combined heading", true, 1, Any()).single()
+        val table = index.entryOf(match.blockStableId)!!
+        assertEquals("Combined heading\nleft\tright", table.text)
+        assertNotEquals(table.stableId, match.geometryStableId)
+        assertTrue(index.findTextMatches("left right", true, 1, Any()).isEmpty())
+    }
+
+    @Test
     fun should_keep_table_cell_geometry_ids_distinct_across_identical_tables_and_prose() {
         val table = "| needle | needle |\n| --- | --- |\n| needle | needle |"
         val index = index("needle\n\n$table\n\nseparator\n\n$table")

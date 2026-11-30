@@ -3,6 +3,7 @@ package com.hrm.markdown.renderer.block
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
@@ -15,6 +16,33 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class TableRendererTest {
+    @Test
+    fun should_place_a_merged_cell_across_columns_before_the_next_cell() = runComposeUiTest {
+        setContent {
+            TableGridLayout(
+                rowCount = 2,
+                columnCount = 3,
+                availableWidthPx = null,
+                fixedColumnWidthsPx = intArrayOf(40, 60, 80),
+                fixedRowHeightsPx = intArrayOf(30, 40),
+                hasColumnSpans = true,
+            ) {
+                Box(Modifier.layoutId(2).testTag("merged"))
+                Box(Modifier.testTag("neighbor"))
+                Box(Modifier.testTag("second row"))
+                Box(Modifier)
+                Box(Modifier)
+            }
+        }
+
+        val merged = onNodeWithTag("merged").fetchSemanticsNode().boundsInRoot
+        val neighbor = onNodeWithTag("neighbor").fetchSemanticsNode().boundsInRoot
+        val secondRow = onNodeWithTag("second row").fetchSemanticsNode().boundsInRoot
+        assertEquals(100f, merged.width, 0.5f)
+        assertEquals(merged.right, neighbor.left, 0.5f)
+        assertEquals(merged.bottom, secondRow.top, 0.5f)
+    }
+
     @Test
     fun should_use_precomputed_geometry_and_keep_sourceColumnOrder_inRtl() = runComposeUiTest {
         setContent {

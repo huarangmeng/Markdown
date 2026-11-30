@@ -59,6 +59,16 @@ tasks.register<JavaExec>("inlineFlowLayoutBenchmark") {
         "parserCallSampleTimeBenchmark", "growingBlockStreamingBenchmark", "incrementalScalingBenchmark")
 }
 
+tasks.register<JavaExec>("tableLayoutBenchmark") {
+    group = "benchmark"
+    description = "Measures table layout on the desktop JVM. Optional argument: markdown or html."
+    classpath = rendererBenchmark.runtimeClasspath
+    mainClass.set("com.hrm.markdown.benchmark.TableLayoutBenchmarkKt")
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) })
+    jvmArgs("-Xms256m", "-Xmx512m")
+    systemProperty("markdown.benchmark.revision", providers.gradleProperty("benchmarkRevision").getOrElse("working-tree"))
+}
+
 application {
     mainClass.set("com.hrm.markdown.benchmark.StreamingRenderBenchmarkKt")
 }

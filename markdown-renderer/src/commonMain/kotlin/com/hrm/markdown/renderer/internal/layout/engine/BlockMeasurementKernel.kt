@@ -21,6 +21,7 @@ import com.hrm.markdown.renderer.internal.core.model.PageBreakBlockModel
 import com.hrm.markdown.renderer.internal.core.model.ParagraphBlockModel
 import com.hrm.markdown.renderer.internal.core.model.TabBlockModel
 import com.hrm.markdown.renderer.internal.core.model.TableBlockModel
+import com.hrm.markdown.renderer.internal.layout.table.tableCellWidth
 import com.hrm.markdown.renderer.internal.core.model.ThematicBreakBlockModel
 import com.hrm.markdown.renderer.internal.core.model.TocBlockModel
 import com.hrm.markdown.renderer.internal.layout.LayoutTokens
@@ -134,13 +135,13 @@ private fun LayoutEnvironment.measureTableBlockContentHeight(
     val columnWidths = computeTableColumnWidths(block, widthPx)
     return block.rows.sumOf { row ->
         var rowHeight = lineHeightPx(markdownTheme.bodyStyle) + horizontalPadding
-        for (colIndex in 0 until columnCount) {
-            val cell = row.cells.getOrNull(colIndex) ?: continue
+        row.forEachGridCell(columnCount) { colIndex, cell ->
+            if (cell == null) return@forEachGridCell
             val alignment = block.columnAlignments.getOrElse(colIndex) {
                 com.hrm.markdown.parser.ast.Table.Alignment.NONE
             }
-            val style = tableCellTextStyle(alignment, row.isHeader)
-            val cellWidth = columnWidths.getOrElse(colIndex) { 0f }
+            val style = tableCellTextStyle(alignment, cell.isHeader)
+            val cellWidth = columnWidths.tableCellWidth(colIndex, cell.columnSpan)
             rowHeight = maxOf(
                 rowHeight,
                 measureInlineBlock(

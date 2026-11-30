@@ -14,12 +14,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hrm.markdown.parser.ast.Figure
 import com.hrm.markdown.renderer.LocalMarkdownStyle
-import com.hrm.markdown.renderer.MarkdownImageData
 import com.hrm.markdown.renderer.internal.compose.RenderInteractiveMarkdownImage
 import com.hrm.markdown.renderer.internal.core.identity.RenderIdentity
 import com.hrm.markdown.renderer.internal.core.model.FigureBlockModel
 import com.hrm.markdown.renderer.internal.layout.LayoutTokens
 import com.hrm.markdown.renderer.internal.layout.model.LayoutFigureBlockModel
+import com.hrm.markdown.renderer.toImageData
 
 /**
  * Figure 渲染器：将 Figure 节点渲染为图片 + 标题（figcaption）。
@@ -60,18 +60,7 @@ internal fun RenderFigureBlockModel(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // 渲染图片
-        val imageData = MarkdownImageData(
-            url = model.imageUrl,
-            altText = model.caption,
-            title = model.caption,
-            width = model.imageWidth,
-            height = model.imageHeight,
-            attributes = model.attributes,
-        )
-        RenderInteractiveMarkdownImage(
-            imageData, model.identity.stableId,
-        )
+        RenderInteractiveMarkdownImage(model.toImageData(), model.identity.stableId)
 
         // 渲染 figcaption（标题）
         if (model.caption.isNotEmpty()) {

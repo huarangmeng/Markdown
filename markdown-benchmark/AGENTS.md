@@ -15,6 +15,7 @@ Run from the repository root, one benchmark process at a time:
 ./gradlew :markdown-benchmark:failedInlineScalingBenchmark
 ./gradlew -q :markdown-benchmark:growingBlockStreamingBenchmark --args='--revision CANDIDATE_SHA'
 ./gradlew -q :markdown-benchmark:inlineFlowLayoutBenchmark -PbenchmarkRevision=CANDIDATE_SHA
+./gradlew -q :markdown-benchmark:tableLayoutBenchmark -PbenchmarkRevision=CANDIDATE_SHA
 ./gradlew :macrobenchmark:connectedBenchmarkAndroidTest
 ```
 
@@ -54,6 +55,11 @@ Run with `--args='8000'` to cap input length. This observational suite has no pa
 Its fixed formula/component placeholders measure text-flow layout, not live LaTeX or UI painting;
 real formula/plugin layout and activation are covered by renderer common tests. Deterministic
 measurement-work budgets also live in renderer common tests; wall-clock thresholds do not.
+
+`tableLayoutBenchmark` uses the same renderer JVM source set. It measures ordinary Markdown tables
+with 64, 256, and 1024 body rows and warmed renderer caches. Use `--args='html'` for tables with
+horizontal spans. Reports include median layout time and current-thread allocated bytes when the
+JVM exposes them. Parsing, render-model compilation and Compose painting are outside the timed region.
 
 ## Android and related checks
 

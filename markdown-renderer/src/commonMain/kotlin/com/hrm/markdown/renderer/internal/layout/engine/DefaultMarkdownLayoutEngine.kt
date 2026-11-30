@@ -72,6 +72,7 @@ import com.hrm.markdown.renderer.internal.layout.model.LayoutTabGroup
 import com.hrm.markdown.renderer.internal.layout.model.LayoutTableBlockModel
 import com.hrm.markdown.renderer.internal.layout.model.LayoutTableCellGroup
 import com.hrm.markdown.renderer.internal.layout.model.LayoutTableRowGroup
+import com.hrm.markdown.renderer.internal.layout.table.tableCellWidth
 import com.hrm.markdown.renderer.internal.layout.model.LayoutTocBlockModel
 import com.hrm.markdown.renderer.internal.layout.model.LayoutTocEntryGroup
 import com.hrm.markdown.renderer.internal.layout.model.LayoutWidgetBlockModel
@@ -681,51 +682,41 @@ private fun layoutTableBlock(
     val columnCount = tableColumnCount(block)
     val cellPadding =
         with(environment.density) { environment.markdownTheme.layout.tableCellPadding.toPx() }
+    val minInlineWidth = with(environment.density) { LayoutTokens.MinimumInlineMeasureWidth.toPx() }
     val columnWidths = environment.computeTableColumnWidths(block, contentWidth)
+    val tableWidth = columnWidths.sum()
     var cursorY = contentTop
     val rows = block.rows.map { row ->
         var cursorX = contentLeft
-        val cells = (0 until columnCount).map { colIndex ->
-            val cell = row.cells.getOrNull(colIndex)
-            val columnWidth = columnWidths.getOrElse(colIndex) { 0f }
-            val cellLeft = cursorX
-            cursorX += columnWidth
-            val alignment =
-                block.columnAlignments.getOrElse(colIndex) { Table.Alignment.NONE }
-            val style = environment.tableCellTextStyle(alignment, row.isHeader)
+        var column = 0
+        val cellCount = if (block.hasColumnSpans) row.cells.size else columnCount
+        val cells = List(cellCount) { index ->
+            val cell = row.cells.getOrNull(index)
+            val span = cell?.columnSpan ?: 1
+            val width = columnWidths.tableCellWidth(column, span)
+            val innerWidth = (width - cellPadding * 2f).coerceAtLeast(0f)
+            val alignment = block.columnAlignments.getOrElse(column) { Table.Alignment.NONE }
+            val isHeader = cell?.isHeader ?: row.isHeader
+            val style = environment.tableCellTextStyle(alignment, isHeader)
             val innerHeight = cell?.let {
-                environment.measureInlineBlock(
-                    model = it.inline,
-                    style = style,
-                    widthPx = (columnWidth - cellPadding * 2f).coerceAtLeast(
-                        with(environment.density) { LayoutTokens.MinimumInlineMeasureWidth.toPx() }
-                    ),
-                )
+                environment.measureInlineBlock(it.inline, style, innerWidth.coerceAtLeast(minInlineWidth))
             } ?: environment.lineHeightPx(environment.markdownTheme.bodyStyle)
+            val cellLeft = cursorX
+            cursorX += width
+            column += span
             LayoutTableCellGroup(
                 identity = cell?.identity ?: row.identity,
-                frame = LayoutRect(
-                    left = cellLeft,
-                    top = cursorY,
-                    width = columnWidth,
-                    height = innerHeight + cellPadding * 2f,
-                ),
-                contentFrame = LayoutRect(
-                    left = cellLeft + cellPadding,
-                    top = cursorY + cellPadding,
-                    width = (columnWidth - cellPadding * 2f).coerceAtLeast(0f),
-                    height = innerHeight,
-                ),
+                frame = LayoutRect(cellLeft, cursorY, width, innerHeight + cellPadding * 2f),
+                contentFrame = LayoutRect(cellLeft + cellPadding, cursorY + cellPadding, innerWidth, innerHeight),
                 cell = cell,
-                alignmentOrdinal = block.columnAlignments.getOrElse(colIndex) { Table.Alignment.NONE }.ordinal,
-                isHeader = row.isHeader,
+                alignmentOrdinal = alignment.ordinal,
+                isHeader = isHeader,
             )
         }
         val rowHeight = cells.maxOfOrNull { it.frame.height } ?: 0f
         val normalizedCells = cells.map { cell ->
             cell.copy(frame = cell.frame.copy(height = rowHeight))
         }
-        val tableWidth = columnWidths.sum()
         val rowGroup = LayoutTableRowGroup(
             identity = row.identity,
             frame = LayoutRect(contentLeft, cursorY, tableWidth, rowHeight),
@@ -740,7 +731,7 @@ private fun layoutTableBlock(
     return LayoutTableBlockModel(
         identity = block.identity,
         frame = LayoutRect(left, top, width, insets.top + contentHeight + insets.bottom),
-        contentFrame = LayoutRect(contentLeft, contentTop, columnWidths.sum(), contentHeight),
+        contentFrame = LayoutRect(contentLeft, contentTop, tableWidth, contentHeight),
         block = block,
         columnWidths = columnWidths,
         rows = rows,

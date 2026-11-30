@@ -28,6 +28,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.hrm.codehigh.renderer.InlineCode as CodeHighInlineCode
 import com.hrm.codehigh.renderer.measureInlineCodeSize
@@ -307,6 +308,7 @@ private fun AnnotatedString.Builder.renderTextAtom(
 
 internal fun spanStyleForMark(mark: SpanMark, theme: ResolvedMarkdownStyle): SpanStyle = when (mark.kind) {
     "emphasis" -> SpanStyle(fontStyle = FontStyle.Italic)
+    "small" -> SpanStyle(fontSize = 0.875.em)
     "strong" -> SpanStyle(fontWeight = FontWeight.Bold)
     "strikethrough" -> theme.strikethroughStyle
     "highlight" -> SpanStyle(background = theme.colors.highlight)
@@ -329,6 +331,7 @@ internal fun spanStyleForMark(mark: SpanMark, theme: ResolvedMarkdownStyle): Spa
     "kbd" -> theme.kbdStyle
     "underline" -> SpanStyle(textDecoration = TextDecoration.Underline)
     "html_code" -> theme.inlineCodeStyle.copy(background = theme.inlineCodeBackground)
+    "sample" -> SpanStyle(fontFamily = FontFamily.Monospace)
     "inline_html" -> SpanStyle(
         color = Color.Gray,
         fontFamily = FontFamily.Monospace,

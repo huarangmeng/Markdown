@@ -15,6 +15,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
+import com.hrm.markdown.renderer.internal.core.model.FigureBlockModel
 
 /**
  * 图片渲染所需的数据模型。
@@ -51,6 +52,15 @@ data class MarkdownImageData(
     val cssId: String?
         get() = attributes["id"]
 }
+
+internal fun FigureBlockModel.toImageData() = MarkdownImageData(
+    url = imageUrl,
+    altText = imageAltText,
+    title = imageTitle,
+    width = imageWidth,
+    height = imageHeight,
+    attributes = attributes,
+)
 
 /**
  * The Compose callback that loads and paints a Markdown image. Register it with

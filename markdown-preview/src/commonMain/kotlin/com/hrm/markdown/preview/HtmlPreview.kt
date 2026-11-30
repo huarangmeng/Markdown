@@ -142,6 +142,8 @@ val html = HtmlRenderer.renderMarkdown("# Hello")
 <p align="center">居中的安全段落</p>
 
 <div style="text-align:right"><span style="color:blue; font-weight:bold">右对齐的安全容器</span></div>
+
+<aside><p><abbr title="HyperText Markup Language">HTML</abbr> 行内标签支持 <var>x</var> 和 <samp>运行结果</samp>。<small>这是小字号文字。</small></p></aside>
                         """.trimIndent()
                     )
                 }
@@ -191,8 +193,32 @@ val html = HtmlRenderer.renderMarkdown("# Hello")
                 }
             ),
             PreviewItem(
+                id = "safe_html_table_figure_and_definition_list",
+                title = "表格、图片图注与术语列表",
+                content = {
+                    Markdown(
+                        markdown = """
+<table>
+<thead><tr><th colspan="2">平台状态</th></tr></thead>
+<tbody><tr><th>Compose Desktop</th><td><strong>可用</strong></td></tr></tbody>
+</table>
+
+<figure>
+<img src="https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_272x92dp.png" alt="Google 标志" width="172" height="58">
+<figcaption>图片下方的图注</figcaption>
+</figure>
+
+<dl>
+<dt>术语</dt>
+<dd><p>这里是术语的说明，可以使用 <em>安全行内格式</em>。</p></dd>
+</dl>
+                        """.trimIndent()
+                    )
+                }
+            ),
+            PreviewItem(
                 id = "safe_html_lists_and_fallback",
-                title = "列表与原子回退",
+                title = "有序列表",
                 content = {
                     Markdown(
                         markdown = """
@@ -200,8 +226,6 @@ val html = HtmlRenderer.renderMarkdown("# Hello")
 <li>Alpha</li>
 <li><strong>Beta</strong></li>
 </ol>
-
-<table><tr><td>HTML 表格不在安全子集内，会整体保留源码。</td></tr></table>
                         """.trimIndent()
                     )
                 }
