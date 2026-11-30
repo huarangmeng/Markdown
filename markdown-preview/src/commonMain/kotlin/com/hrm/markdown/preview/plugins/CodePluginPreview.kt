@@ -1,18 +1,14 @@
-package com.hrm.markdown.preview
+package com.hrm.markdown.preview.plugins
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -25,6 +21,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.hrm.markdown.preview.PreviewItem
 import com.hrm.markdown.renderer.Markdown
 import com.hrm.markdown.renderer.MarkdownCodeBlockRenderer
 import com.hrm.markdown.renderer.MarkdownInlineCodeRenderer
@@ -53,13 +50,11 @@ internal val codePluginPreviewItem = PreviewItem(
         val plugin = remember(textMeasurer) { PreviewCodePlugin(textMeasurer) }
         var replacementEnabled by remember { mutableStateOf(true) }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(if (replacementEnabled) "宿主代码渲染器" else "内置 CodeHigh")
-                Switch(checked = replacementEnabled, onCheckedChange = { replacementEnabled = it })
-            }
+            PluginPreviewSwitch(
+                label = if (replacementEnabled) "宿主代码渲染器" else "内置 CodeHigh",
+                checked = replacementEnabled,
+                onCheckedChange = { replacementEnabled = it },
+            )
             Markdown(
                 markdown = codePluginMarkdown,
                 enableScroll = false,

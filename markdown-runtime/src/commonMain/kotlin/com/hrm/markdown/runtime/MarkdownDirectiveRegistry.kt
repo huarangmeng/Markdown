@@ -4,6 +4,7 @@ import com.hrm.markdown.parser.log.HLog
 
 private const val TAG = "MarkdownDirectiveRegistry"
 
+/** Resolves a snapshot of plugin registrations by priority, then by plugin ID. */
 class MarkdownDirectiveRegistry(
     directivePlugins: List<MarkdownDirectivePlugin>,
 ) {
@@ -71,7 +72,10 @@ class MarkdownDirectiveRegistry(
 
     fun findHtmlInlineDirectiveFallback(tagName: String): HtmlInlineDirectiveFallback? = htmlInlineFallbacks[tagName]
 
-    /** The last replacement in registry order wins, as with directive renderers. */
+    /**
+     * Returns the selected replacement for [key], or null when its consumer should use the default.
+     * The last registration in plugin order wins.
+     */
     @Suppress("UNCHECKED_CAST")
     fun <T : Any> findReplacement(key: MarkdownPluginKey<T>): T? = replacements[key] as T?
 

@@ -1,13 +1,11 @@
 package com.hrm.markdown.preview
 
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.hrm.markdown.renderer.Markdown
-import com.hrm.markdown.runtime.MarkdownDirectivePlugin
-import com.hrm.markdown.runtime.MarkdownInlineDirectiveRenderer
+import com.hrm.markdown.preview.plugins.BadgeDirectivePlugin
 
 internal const val ULTRA_LONG_MARKDOWN_SECTION_COUNT = 1_000
 
@@ -57,14 +55,7 @@ private fun LongParagraphPreview(mixed: Boolean) {
     Markdown(
         markdown = markdown,
         modifier = Modifier.fillMaxSize(),
-        directivePlugins = if (mixed) listOf(LongParagraphBadgePlugin) else emptyList(),
-    )
-}
-
-private object LongParagraphBadgePlugin : MarkdownDirectivePlugin {
-    override val id = "long-paragraph-layout"
-    override val inlineDirectiveRenderers: Map<String, MarkdownInlineDirectiveRenderer> = mapOf(
-        "layout-badge" to { BasicText("组件") },
+        directivePlugins = if (mixed) listOf(BadgeDirectivePlugin) else emptyList(),
     )
 }
 

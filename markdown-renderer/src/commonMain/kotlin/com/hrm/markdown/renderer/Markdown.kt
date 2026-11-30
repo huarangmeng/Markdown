@@ -60,7 +60,7 @@ import com.hrm.markdown.runtime.MarkdownSourceMap
  * 代码块和表格插槽通过 [MarkdownBlockSlot] 声明高度；默认使用 [MarkdownComponents.Default]。
  * @param interactions 链接、引用、图片和代码 Token 的点击回调。未提供链接回调时使用平台 URI 处理器打开链接，
  * 其余事件通过对应回调处理。默认使用 [MarkdownInteractions.Default]，回调更新不重启解析或流式会话。
- * @param directivePlugins 指令扩展插件，可提供解析前的输入转换器及块级、行内指令渲染器，默认为空列表。
+ * @param directivePlugins 可选插件，支持解析前的输入转换、自定义指令渲染，以及通过 [MarkdownRenderKeys] 替换内置渲染。
  * 输入转换器在解析前依次执行；不支持流式处理的转换器会使 [isStreaming] 回退为全文解析。
  * @param parserConfig 方言、Emoji、ASCII 表情、Lint 和流式追加合并阈值等解析选项，
  * 默认使用 [MarkdownParserConfig.Default]。修改解析配置会重新创建解析会话。
@@ -132,7 +132,7 @@ fun Markdown(
  *
  * 调用方通过解析器或自定义 Flavour 构建文档，并在提交新文档后触发重组。已发布的 AST 只读，
  * 后处理器在解析提交前完成转换。本重载直接渲染文档，
- * [directivePlugins] 用于提供指令渲染器。应用默认外观可通过 [ProvideMarkdownDefaults] 设置，实例参数优先。
+ * [directivePlugins] 可以注册指令渲染器和内置渲染替换。应用默认外观可通过 [ProvideMarkdownDefaults] 设置，实例参数优先。
  *
  * @param document 解析器已提交的 Markdown 文档。传入新的提交后需触发重组。
  * @param modifier 应用于 Markdown 容器的 [Modifier]，可用于设置尺寸、内边距和布局位置。
@@ -166,7 +166,7 @@ fun Markdown(
  * 代码块和表格插槽通过 [MarkdownBlockSlot] 声明高度；默认使用 [MarkdownComponents.Default]。
  * @param interactions 链接、引用、图片和代码 Token 的点击回调。未提供链接回调时使用平台 URI 处理器打开链接，
  * 其余事件通过对应回调处理。默认使用 [MarkdownInteractions.Default]，回调更新不重新布局文档。
- * @param directivePlugins 为文档中的块级、行内指令提供渲染器的扩展插件，默认为空列表。
+ * @param directivePlugins 可选插件，用于渲染指令及替换 [MarkdownRenderKeys] 标识的内置能力。
  * 本重载不执行插件的输入转换器，输入转换应在构造 [document] 前完成。
  */
 @Composable

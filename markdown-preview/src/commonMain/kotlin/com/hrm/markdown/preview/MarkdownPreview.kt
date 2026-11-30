@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.hrm.markdown.preview.plugins.pluginPreviewCategory
 
 /**
  * 预览分类 — 第一层级
@@ -136,7 +137,7 @@ val previewCategories: List<PreviewCategory> = listOf(
     PreviewCategory(
         id = "extensions",
         title = "扩展与配置",
-        description = "扩展语法、本地化、指令语法和方言配置",
+        description = "扩展语法、指令、HTML 与方言配置",
         icon = "🧰",
         groups = listOf(
             consolidatedPreviewGroup(
@@ -151,11 +152,11 @@ val previewCategories: List<PreviewCategory> = listOf(
                 description = "安全 HTML 渲染与 HTML 导出",
                 sourceGroups = htmlPreviewGroups,
             ),
-            consolidatedPreviewGroup(
+            PreviewGroup(
                 id = "directives",
                 title = "指令语法",
-                description = "块级与行内指令",
-                sourceGroups = directivePreviewGroups,
+                description = "块级指令、行内指令与参数",
+                items = directivePreviewGroups.flatMap { it.items },
             ),
             consolidatedPreviewGroup(
                 id = "flavour_configuration",
@@ -165,21 +166,7 @@ val previewCategories: List<PreviewCategory> = listOf(
             ),
         ),
     ),
-    PreviewCategory(
-        id = "plugins",
-        title = "插件",
-        description = "自定义指令与内置渲染替换",
-        icon = "🧩",
-        groups = listOf(
-            consolidatedPreviewGroup(
-                id = "directive_plugins",
-                title = "指令插件",
-                description = "自定义语法、输入转换与原生渲染",
-                sourceGroups = directivePluginPreviewGroups,
-            ),
-            renderPluginPreviewGroup,
-        ),
-    ),
+    pluginPreviewCategory,
     PreviewCategory(
         id = "rendering",
         title = "渲染与质量",

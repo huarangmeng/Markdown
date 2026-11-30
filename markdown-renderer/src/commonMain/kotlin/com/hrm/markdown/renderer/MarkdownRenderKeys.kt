@@ -2,7 +2,11 @@ package com.hrm.markdown.renderer
 
 import com.hrm.markdown.runtime.MarkdownPluginKey
 
-/** Built-in Compose rendering capabilities that a directive plugin can replace. */
+/**
+ * Compose rendering capabilities for already parsed Markdown content. Register an implementation
+ * with `registrar.replace(MarkdownRenderKeys.Math, renderer)` in a directive plugin. Each key
+ * can be registered independently and falls back to its built-in renderer when absent.
+ */
 object MarkdownRenderKeys {
     /** Renders inline and display formulas recognized by the Markdown parser. */
     val Math = MarkdownPluginKey<MarkdownMathRenderer>("markdown.render.math")

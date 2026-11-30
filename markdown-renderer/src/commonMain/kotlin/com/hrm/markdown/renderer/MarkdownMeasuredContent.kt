@@ -4,8 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 /**
- * A widget's measured size and the content that draws it. Apply the supplied [Modifier]
- * to the drawing surface. Markdown uses these dimensions for placement and overflow.
+ * A widget's measured size in physical pixels and the Compose content that draws the result.
+ * Apply the supplied [Modifier] to the drawing surface. It carries the measured size.
+ * Markdown may reuse the result across layout and painting.
  */
 class MarkdownMeasuredContent(
     val widthPx: Float,

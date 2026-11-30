@@ -10,13 +10,15 @@ internal val directivePreviewGroups = listOf(
         items = listOf(
             PreviewItem(
                 id = "self_closing_directive",
-                title = "自闭合指令",
+                title = "空内容块级指令",
                 content = {
                     Markdown(
                         markdown = """
 {% youtube abc123 %}
+{% endyoutube %}
 
 {% include file="header.html" cache=true %}
+{% endinclude %}
                         """.trimIndent()
                     )
                 }
@@ -50,14 +52,17 @@ Important stuff here.
 位置参数：
 
 {% tag "hello world" %}
+{% endtag %}
 
 键值对参数：
 
 {% include file="header.html" cache=true %}
+{% endinclude %}
 
 混合参数：
 
 {% video abc123 width=640 height=480 %}
+{% endvideo %}
                         """.trimIndent()
                     )
                 }
