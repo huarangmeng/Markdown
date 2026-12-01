@@ -16,6 +16,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
@@ -33,7 +37,9 @@ import com.hrm.markdown.renderer.inline.rememberInlineModel
 import com.hrm.markdown.renderer.internal.core.model.TableBlockModel
 import com.hrm.markdown.renderer.internal.core.model.TableCellBlockModel
 import com.hrm.markdown.renderer.internal.core.model.TableRowBlockModel
+import com.hrm.markdown.renderer.internal.layout.engine.tableColumnCount
 import com.hrm.markdown.renderer.internal.layout.model.LayoutTableBlockModel
+import com.hrm.markdown.renderer.internal.layout.table.TableColumnWidthConstraints
 import com.hrm.markdown.renderer.internal.layout.table.computeAutoTableColumnWidths
 import com.hrm.markdown.renderer.internal.layout.table.computeTableRowHeights
 import com.hrm.markdown.renderer.internal.layout.table.roundTableDimensionsPx
@@ -175,9 +181,7 @@ internal fun RenderTableBlockModel(
     modifier: Modifier = Modifier,
 ) {
     val theme = LocalMarkdownStyle.current
-    val columnCount = model.columnAlignments.size
-        .coerceAtLeast(model.rows.maxOfOrNull { it.cells.size } ?: 1)
-        .coerceAtLeast(1)
+    val columnCount = tableColumnCount(model)
     TableChrome(MarkdownTableInfo(model.rows.size, columnCount), modifier) { viewportModifier ->
         AutoTableViewport(viewportModifier) { availableWidthPx ->
             TableBlockModelLayout(
@@ -185,6 +189,7 @@ internal fun RenderTableBlockModel(
                 alignments = model.columnAlignments,
                 columnCount = columnCount,
                 availableWidthPx = availableWidthPx,
+                hasColumnSpans = model.hasColumnSpans,
                 modifier = Modifier.border(width = 1.dp, color = theme.colors.tableBorder),
             )
         }
@@ -207,6 +212,7 @@ internal fun RenderTableLayoutBlockModel(
                 availableWidthPx = null,
                 fixedColumnWidthsPx = columnWidthsPx,
                 fixedRowHeightsPx = rowHeightsPx,
+                hasColumnSpans = model.block.hasColumnSpans,
                 modifier = Modifier.border(width = 1.dp, color = theme.colors.tableBorder),
             ) {
                 for (row in model.rows) {
@@ -238,6 +244,7 @@ private fun TableBlockModelLayout(
     alignments: List<Table.Alignment>,
     columnCount: Int,
     availableWidthPx: Int?,
+    hasColumnSpans: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val theme = LocalMarkdownStyle.current
@@ -245,20 +252,21 @@ private fun TableBlockModelLayout(
         rowCount = rows.size,
         columnCount = columnCount,
         availableWidthPx = availableWidthPx,
+        hasColumnSpans = hasColumnSpans,
         modifier = modifier,
     ) {
         for (row in rows) {
-            for (colIndex in 0 until columnCount) {
-                val cell = row.cells.getOrNull(colIndex)
-                val alignment = alignments.getOrElse(colIndex) { Table.Alignment.NONE }
+            row.forEachGridCell(columnCount) { column, cell ->
+                val alignment = alignments.getOrElse(column) { Table.Alignment.NONE }
+                val isHeader = cell?.isHeader ?: row.isHeader
                 TableBlockModelCellRenderer(
                     cell = cell,
                     alignment = alignment,
-                    isHeader = row.isHeader,
+                    isHeader = isHeader,
                     modifier = Modifier
                         .border(0.5.dp, theme.colors.tableBorder)
                         .let {
-                            if (row.isHeader) it.background(theme.colors.tableHeaderBackground) else it
+                            if (isHeader) it.background(theme.colors.tableHeaderBackground) else it
                         }
                         .padding(theme.layout.tableCellPadding),
                 )
@@ -274,6 +282,7 @@ internal fun TableGridLayout(
     availableWidthPx: Int?,
     fixedColumnWidthsPx: IntArray? = null,
     fixedRowHeightsPx: IntArray? = null,
+    hasColumnSpans: Boolean = false,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -283,6 +292,17 @@ internal fun TableGridLayout(
     ) { measurables, _ ->
         if (rowCount == 0 || columnCount == 0) {
             return@Layout layout(0, 0) {}
+        }
+
+        if (hasColumnSpans) {
+            return@Layout measureSpanningTable(
+                measurables,
+                rowCount,
+                columnCount,
+                availableWidthPx,
+                fixedColumnWidthsPx,
+                fixedRowHeightsPx,
+            )
         }
 
         check(measurables.size == rowCount * columnCount) {
@@ -352,6 +372,79 @@ internal fun TableGridLayout(
     }
 }
 
+private fun MeasureScope.measureSpanningTable(
+    measurables: List<Measurable>,
+    rowCount: Int,
+    columnCount: Int,
+    availableWidthPx: Int?,
+    fixedColumnWidthsPx: IntArray?,
+    fixedRowHeightsPx: IntArray?,
+): MeasureResult {
+    val cellRows = IntArray(measurables.size)
+    val cellColumns = IntArray(measurables.size)
+    val cellSpans = IntArray(measurables.size)
+    var row = 0
+    var column = 0
+    for ((index, measurable) in measurables.withIndex()) {
+        val span = measurable.layoutId as? Int ?: 1
+        check(row < rowCount && span in 1..(columnCount - column)) { "Table cell exceeds grid bounds" }
+        cellRows[index] = row
+        cellColumns[index] = column
+        cellSpans[index] = span
+        column += span
+        if (column == columnCount) {
+            row++
+            column = 0
+        }
+    }
+    check(row == rowCount && column == 0) { "Table grid did not fill its declared rows" }
+
+    val columnWidths = fixedColumnWidthsPx?.also {
+        check(it.size == columnCount) {
+            "Table grid expected $columnCount fixed column widths, got ${it.size}"
+        }
+    } ?: run {
+        val widths = TableColumnWidthConstraints(columnCount)
+        for ((index, measurable) in measurables.withIndex()) {
+            widths.include(
+                cellColumns[index],
+                cellSpans[index],
+                measurable.minIntrinsicWidth(Constraints.Infinity).toFloat(),
+                measurable.maxIntrinsicWidth(Constraints.Infinity).toFloat(),
+            )
+        }
+        roundTableDimensionsPx(widths.resolve(availableWidthPx?.toFloat()))
+    }
+    val columnOffsets = columnWidths.tableOffsets()
+    val cellWidths = IntArray(measurables.size) { index ->
+        val start = cellColumns[index]
+        columnOffsets[start + cellSpans[index]] - columnOffsets[start]
+    }
+
+    val rowHeights = fixedRowHeightsPx?.also {
+        check(it.size == rowCount) {
+            "Table grid expected $rowCount fixed row heights, got ${it.size}"
+        }
+    } ?: run {
+        val intrinsicCellHeights = IntArray(measurables.size) { index ->
+            measurables[index].minIntrinsicHeight(cellWidths[index])
+        }
+        computeTableRowHeights(intrinsicCellHeights, cellRows, rowCount)
+    }
+    val rowOffsets = rowHeights.tableOffsets()
+
+    val placeables = Array(measurables.size) { index ->
+        measurables[index].measure(Constraints.fixed(cellWidths[index], rowHeights[cellRows[index]]))
+    }
+
+    return layout(columnOffsets.last(), rowOffsets.last()) {
+        for ((index, placeable) in placeables.withIndex()) {
+            // Source column order is physical and must not reverse in RTL.
+            placeable.place(columnOffsets[cellColumns[index]], rowOffsets[cellRows[index]])
+        }
+    }
+}
+
 @Composable
 private fun TableBlockModelCellRenderer(
     cell: TableCellBlockModel?,
@@ -370,7 +463,8 @@ private fun TableBlockModelCellRenderer(
         Box(modifier = modifier)
         return
     }
-    Box(modifier = modifier, contentAlignment = Alignment.CenterStart) {
+    val cellModifier = if (cell.columnSpan > 1) modifier.layoutId(cell.columnSpan) else modifier
+    Box(modifier = cellModifier, contentAlignment = Alignment.CenterStart) {
         InlineLayoutBlockText(
             model = cell.inline,
             style = style,
@@ -390,6 +484,10 @@ private fun computeColumnWidthsPx(
         availableWidth = availableWidthPx?.toFloat(),
     )
     return roundTableDimensionsPx(widths)
+}
+
+private fun IntArray.tableOffsets(): IntArray = IntArray(size + 1).also { offsets ->
+    for (index in indices) offsets[index + 1] = offsets[index] + this[index]
 }
 
 @Composable

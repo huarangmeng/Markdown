@@ -50,14 +50,27 @@ class TableLayoutAlgorithmTest {
     }
 
     @Test
+    fun should_satisfy_spanning_cell_widths_after_measuring_single_columns() {
+        val constraints = TableColumnWidthConstraints(3)
+        constraints.include(column = 0, columnSpan = 2, minWidth = 120f, maxWidth = 160f)
+        constraints.include(column = 0, columnSpan = 1, minWidth = 40f, maxWidth = 60f)
+        constraints.include(column = 1, columnSpan = 1, minWidth = 20f, maxWidth = 30f)
+        constraints.include(column = 2, columnSpan = 1, minWidth = 35f, maxWidth = 50f)
+
+        assertEquals(listOf(70f, 50f, 35f), constraints.resolve(100f))
+        assertEquals(160f, constraints.resolve(null).tableCellWidth(0, 2))
+    }
+
+    @Test
     fun should_useTallestCellHeight_forEveryTableRow() {
         val rowHeights = computeTableRowHeights(
             cellHeights = intArrayOf(
                 48, 48, 48,
-                96, 48, 48,
+                96, 48,
                 48, 72, 48,
             ),
-            columnCount = 3,
+            cellRows = intArrayOf(0, 0, 0, 1, 1, 2, 2, 2),
+            rowCount = 3,
         )
 
         assertContentEquals(intArrayOf(48, 96, 72), rowHeights)

@@ -570,7 +570,7 @@ Markdown(markdown = text, state = state, components = MarkdownComponents(
 | **列表** | 无序/有序/任务列表、嵌套、紧凑/松散区分；任务复选框与正文间距为 8.dp |
 | **表格 (GFM)** | 列对齐、单元格内行内格式、管道符转义 |
 | **分隔线** | `---`、`***`、`___` |
-| **HTML 块** | 所有 7 种 CommonMark 类型；常用容器、标题、引用、代码块、列表及文字对齐的 Compose 安全片段渲染 |
+| **HTML 块** | 所有 7 种 CommonMark 类型；Compose 安全渲染支持常见容器、标题、引用、代码块、列表、基础表格、单图图注和文字对齐 |
 | **链接引用定义** | 完整支持各种标题格式 |
 
 </details>
@@ -634,23 +634,29 @@ Markdown(markdown = text, state = state, components = MarkdownComponents(
 下一行还可以包含 <img src="https://example.com/icon.png" alt="图标">。
 ```
 
-当前支持 `strong`/`b`、`em`/`i`、`del`/`s`/`strike`、`mark`、`sup`、`sub`、
-`ins`、`u`、`code`、`kbd`、`span`、`a`、`br` 和 `img`。行内 HTML 注释不显示；
-格式标签及 `br` 不接受属性，`span` 只接受能够完整映射的 `style`/`class`，`a` 只接受
-`href`，`img` 只接受 `src`、`alt`、`title`、`width` 和 `height`。`span` 的 CSS 仅支持
-文字/背景颜色、字重、字形、下划线和删除线。未知属性、未知 CSS、危险 URL、错配或
-未闭合标签都会保留源码，不会忽略一部分后继续渲染，也不会静默丢失内容。
+当前支持 `strong`/`b`、`em`/`i`、`cite`、`dfn`、`var`、`small`、`del`/`s`/`strike`、
+`mark`、`sup`、`sub`、`ins`、`u`、`code`、`samp`、`kbd`、`abbr`、`span`、`a`、`br` 和 `img`。
+行内 HTML 注释会隐藏。`abbr` 可用 `title` 提供缩写全称，`br` 无属性，`a` 只接受 `href`，
+`img` 接受 `src`、`alt`、`title`、`width` 和 `height`。`span` 的 `style`/`class` 必须能完整映射，
+支持文字/背景颜色、字重、字形、下划线和删除线。普通格式标签的其他属性作为不透明数据保留。
+遇到事件处理器属性、危险 URL、无法映射的样式或格式错误时，会保留源码。
 
-块级安全片段支持 `p`、`div`、`center`、`article`、`section`、`main`、`header`、
+块级安全片段支持 `p`、`div`、`center`、`article`、`aside`、`nav`、`hgroup`、`section`、`main`、`header`、
 `footer`，`h1`-`h6`、`blockquote`、`hr`、安全的 `pre`/`code` 代码块，以及安全的
 `ul`/`ol`/`li` 列表结构。容器内可以使用上述安全行内标签，并通过 `align` 或受限的
 `style="text-align:..."` 设置 `left`、`start`、`center`、`right` 或 `end`；`ol`
 接受整数 `start` 属性，`ul` 和 `li` 不接受属性。`pre` 可直接包含文本，或包含单个
 `code` 子元素；`code` 仅接受 `class="language-..."` 或 `class="lang-..."` 声明语言。
-其中 `left`/`right` 是物理方向，`start`/`end` 跟随当前布局方向。Compose 会按
-CommonMark HTML 块类型明确分流：类型 2 注释可隐藏，类型 6/7 的安全片段可映射，
+其中 `left`/`right` 是物理方向，`start`/`end` 跟随当前布局方向。
+
+- `<table>` 支持直接包含 `<tr>`，或使用 `<thead>` 和 `<tbody>` 分组。`<thead>` 内的单元格使用 `<th>`，其他行可以混用 `<th>` 和 `<td>`。单元格可包含安全行内标签，并用 `colspan` 横向合并 1～1000 列。按合并后的跨度计，各行须覆盖相同列数。含 `rowspan`、表格标题或其他未知属性的片段保留源码。
+- `<figure>` 支持一个安全 `<img>`，图片之后可以跟一个纯文本 `<figcaption>`。图片的 `alt` 和 `title` 分别用于替代文本和图片标题。
+- `<dl>` 支持由 `<dt>` 和 `<dd>` 组成的术语列表。术语可包含安全行内标签，说明可包含安全块级片段。
+- 顶层独立的 `<details>` 可以用 `<summary>` 显示可点击的摘要，并在点击时展开或收起正文。摘要可包含安全行内标签。加上 `open` 可默认展开。正文既可以是同一 HTML 片段中的安全标签，也可以用空行隔开，写成普通 Markdown，最后单独一行写 `</details>`。
+
+Compose 按 CommonMark HTML 块类型分流。类型 2 注释可隐藏，类型 6/7 的安全片段可映射，
 类型 1 中安全的 `pre` 代码片段可映射，其他类型 1 以及类型 3/4/5 保持原文。格式错误、
-未知属性，或表格、表单、脚本、任意 CSS 等未支持结构，都会原子地回退为可见的原始
+未知属性，或表单、脚本、任意 CSS 等未支持结构，都会原子地回退为可见的原始
 HTML，不进行半截渲染。
 
 按照 CommonMark 规则，块级标签必须独占行首。`文本 <p>块</p> 文本` 不是合法的块级

@@ -579,7 +579,7 @@ Use `rememberMarkdownState()` to control scrolling and clear selection. Block in
 | **Lists** | Unordered/ordered/task lists, nested, tight/loose distinction; task checkboxes have an 8.dp gap before content |
 | **Tables (GFM)** | Column alignment, inline formatting in cells, escaped pipes |
 | **Thematic Breaks** | `---`, `***`, `___` |
-| **HTML Blocks** | All 7 CommonMark types; safe Compose fragments for common containers, headings, quotes, code blocks, lists, and text alignment |
+| **HTML Blocks** | All 7 CommonMark types, plus safe Compose rendering for common containers, headings, quotes, code blocks, lists, simple tables, single-image figures, and text alignment |
 | **Link Reference Definitions** | Full support with title variants |
 
 </details>
@@ -643,27 +643,33 @@ Text with <strong>bold</strong>, <em>italic</em>,
 The next line can also contain an <img src="https://example.com/icon.png" alt="icon">.
 ```
 
-Supported semantic tags are `strong`/`b`, `em`/`i`, `del`/`s`/`strike`, `mark`,
-`sup`, `sub`, `ins`, `u`, `code`, `kbd`, `span`, `a`, `br`, and `img`. Inline HTML
-comments are hidden. Formatting tags and `br` accept no attributes; `span` accepts only
-fully supported `style`/`class` values; `a` accepts only `href`; and `img` accepts only
-`src`, `alt`, `title`, `width`, and `height`. Supported `span` CSS is limited to colors,
-background colors, font weight/style, and underline/line-through. Any unknown attribute,
-CSS declaration, unsafe URL, mismatched tag, or unclosed tag causes that HTML source to
-remain visible instead of being partially rendered or silently losing content.
+Supported inline tags include `strong`/`b`, `em`/`i`, `cite`, `dfn`, `var`, `small`,
+`del`/`s`/`strike`, `mark`, `sup`, `sub`, `ins`, `u`, `code`, `samp`, `kbd`, `abbr`,
+`span`, `a`, `br`, and `img`. Inline HTML comments are hidden. Use `title` on `abbr` to
+provide the expanded text. `br` accepts no attributes, `a` accepts only `href`, and `img`
+accepts `src`, `alt`, `title`, `width`, and `height`. `span` requires fully supported
+`style`/`class` values for text or background color, font weight or style, underline,
+and line-through. Other formatting attributes are kept as opaque data. Event-handler
+attributes, unsafe URLs, unsupported styles, and malformed tags fall back to visible source.
 
-Safe block fragments are supported for `p`, `div`, `center`, `article`, `section`, `main`,
+Safe block fragments are supported for `p`, `div`, `center`, `article`, `aside`, `nav`, `hgroup`, `section`, `main`,
 `header`, `footer`, `h1`-`h6`, `blockquote`, `hr`, safe `pre`/`code` code blocks, and safe
 `ul`/`ol`/`li` list structures. Containers can contain the safe inline tags above and use
 `align` or the limited `style="text-align:..."` form with `left`, `start`, `center`,
 `right`, or `end`. `ol` accepts an integer `start` attribute; `ul` and `li` accept no
 attributes. `pre` can contain text directly or a single `code` child; `code` accepts only
 `class="language-..."` or `class="lang-..."` to declare a language. `left`/`right` remain
-physical directions, while `start`/`end` follow the current layout direction. Compose
-routing is explicit by CommonMark HTML block type: comments (type 2) may be hidden, safe
+physical directions, while `start`/`end` follow the current layout direction.
+
+- `<table>` accepts direct `<tr>` children or rows grouped in `<thead>` and `<tbody>`. The `<thead>` uses `<th>` cells, and other rows may mix `<th>` and `<td>`. Cells accept safe inline tags and a `colspan` of 1 to 1000. Each row must cover the same number of columns after counting spans. `rowspan`, table captions, and other unsupported attributes fall back to source.
+- `<figure>` accepts one safe `<img>` followed by an optional plain-text `<figcaption>`. The image keeps its own `alt` and `title` values.
+- `<dl>` accepts groups of `<dt>` terms and `<dd>` descriptions. Terms can contain safe inline tags, and descriptions can contain safe block fragments.
+- A standalone, top-level `<details>` uses `<summary>` as a clickable heading that expands or collapses the body. The summary accepts safe inline tags. Add `open` to start expanded. Put safe HTML in the same fragment, or leave blank lines around a Markdown body and put `</details>` on its own line.
+
+Compose handles fragments according to their CommonMark HTML block type. Comments (type 2) may be hidden, safe
 type 6/7 fragments may be mapped, and safe type 1 `pre` code fragments may be mapped;
 other type 1 fragments and types 3/4/5 stay raw. Malformed fragments, unknown attributes,
-or unsupported structures such as tables, forms, scripts, and arbitrary CSS fall back
+or unsupported structures such as forms, scripts, and arbitrary CSS fall back
 atomically to visible raw HTML.
 
 A block tag must start on its own line according to CommonMark rules. In particular,

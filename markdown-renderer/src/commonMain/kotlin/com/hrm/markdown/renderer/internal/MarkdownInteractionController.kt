@@ -143,8 +143,7 @@ internal fun List<InternalRenderBlockModel>.imageOccurrences(): List<MarkdownIma
             is HtmlParagraphBlockModel -> inline(block.inline)
             is HeadingBlockModel -> inline(block.inline)
             is TableBlockModel -> block.rows.forEach { row -> row.cells.forEach { inline(it.inline) } }
-            is FigureBlockModel -> add(MarkdownImageOccurrence(block.identity.stableId,
-                MarkdownImageData(block.imageUrl, block.caption, block.caption, block.imageWidth, block.imageHeight, block.attributes)))
+            is FigureBlockModel -> add(MarkdownImageOccurrence(block.identity.stableId, block.toImageData()))
             is DefinitionListBlockModel -> block.items.forEach {
                 when (it) {
                     is DefinitionTermBlockModel -> inline(it.inline)

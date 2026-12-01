@@ -184,11 +184,55 @@ class MarkdownExtensionRenderingTest {
     }
 
     @Test
+    fun should_expand_and_collapse_html_details_without_reserving_hidden_body_height() {
+        for (scroll in listOf(false, true)) runComposeUiTest {
+            val document = MarkdownParser().parse("""
+            <details><summary>Show details</summary>
+
+            **Disclosure body**
+
+            </details>
+
+            Following content
+            """.trimIndent())
+            setContent { Markdown(document, enableScroll = scroll) }
+
+            val button = onNode(hasContentDescription("Show details") and hasClickAction())
+            val body = onNodeWithText("Disclosure body", useUnmergedTree = true)
+            val tail = onNodeWithText("Following content", useUnmergedTree = true)
+            body.assertDoesNotExist()
+            val collapsedTop = tail.fetchSemanticsNode().boundsInRoot.top
+            button.performClick()
+            body.assertIsDisplayed()
+            assertTrue(tail.fetchSemanticsNode().boundsInRoot.top > collapsedTop)
+            button.performClick()
+            body.assertDoesNotExist()
+            assertEquals(collapsedTop, tail.fetchSemanticsNode().boundsInRoot.top, 1f)
+        }
+    }
+
+    @Test
+    fun should_render_html_table_cells_and_definition_list_in_markdown() = runComposeUiTest {
+        val document = MarkdownParser().parse("""
+            <table><tr><th colspan="2">Column</th></tr><tr><td><strong>Cell value</strong></td><td>Other value</td></tr></table>
+
+            <dl><dt>Glossary term</dt><dd><p>Definition text</p></dd></dl>
+        """.trimIndent())
+        setContent { Markdown(document, enableScroll = false) }
+
+        for (text in listOf("Column", "Cell value", "Other value", "Glossary term", "Definition text")) {
+            onNodeWithText(text, useUnmergedTree = true).assertIsDisplayed()
+        }
+    }
+
+    @Test
     fun should_pass_markdown_html_and_figure_images_to_the_same_plugin() = runComposeUiTest {
         val document = MarkdownParser().parse("""
             Before ![inline](preview://inline =64x30) and <img src="https://example.com/safe.png" alt="html" width="56" height="24"> after.
 
             ![figure](preview://figure =120x64)
+
+            <figure><img src="https://example.com/figure.png" alt="HTML figure" title="Image title" width="120" height="40"><figcaption>Visible caption</figcaption></figure>
         """.trimIndent())
         val images = linkedMapOf<String, MarkdownImageData>()
         val plugin = testImagePlugin { data, modifier ->
@@ -200,14 +244,19 @@ class MarkdownExtensionRenderingTest {
             Markdown(document, enableScroll = false, enableSelection = false, directivePlugins = listOf(plugin))
         }
 
-        for (altText in listOf("inline", "html", "figure")) {
+        val alternatives = listOf("inline", "html", "figure", "HTML figure")
+        for (altText in alternatives) {
             onNodeWithText("Plugin $altText", useUnmergedTree = true).assertExists()
         }
+        onNodeWithText("Visible caption", useUnmergedTree = true).assertExists()
         runOnIdle {
-            assertEquals(setOf("inline", "html", "figure"), images.keys)
+            assertEquals(alternatives.toSet(), images.keys)
             assertEquals(64, images.getValue("inline").width)
             assertEquals(24, images.getValue("html").height)
             assertEquals(120, images.getValue("figure").width)
+            val htmlFigure = images.getValue("HTML figure")
+            assertEquals("Image title", htmlFigure.title)
+            assertEquals(40, htmlFigure.height)
         }
     }
 

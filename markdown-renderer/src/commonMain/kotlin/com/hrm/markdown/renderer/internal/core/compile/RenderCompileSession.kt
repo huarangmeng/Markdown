@@ -21,6 +21,7 @@ internal class RenderCompileSession : RenderModelCompiler {
     private var revision: Long? = null
     private var environment: RenderCompileEnvironment? = null
     private var previous: InternalRenderDocumentModel? = null
+    private var previousSlots: RenderBlockSlots? = null
 
     internal var lastUpdate = RenderCompileStats(0, 0, 0, false)
         private set
@@ -33,10 +34,10 @@ internal class RenderCompileSession : RenderModelCompiler {
         val oldModel = previous
         val sameLineage = lineage === publication.lineageId
         if (sameLineage && revision == publication.revision && this.environment == environment && oldModel != null) {
-            lastUpdate = RenderCompileStats(0, 0, (oldModel.blocks as RenderBlockSlots).slotCount, false)
+            lastUpdate = RenderCompileStats(0, 0, checkNotNull(previousSlots).slotCount, false)
             return oldModel
         }
-        val oldSlots = oldModel?.blocks as? RenderBlockSlots
+        val oldSlots = previousSlots
         val canSplice = sameLineage && oldModel != null && oldSlots != null &&
             publication.baseRevision == revision && this.environment == environment &&
             !publication.globalDependenciesChanged &&
@@ -49,12 +50,16 @@ internal class RenderCompileSession : RenderModelCompiler {
                 document, publication.startIndex, publication.insertedCount, environment,
             )
             val slots = oldSlots.splice(publication.startIndex, publication.removedCount, inserted.slots)
+            previousSlots = slots
             lastUpdate = RenderCompileStats(
                 inserted.visitedNodes, inserted.slots.count { it != null }, slots.slotCount, false,
             )
-            InternalRenderDocumentModel(publishedDocumentIdentity(document), slots, oldModel.metadata)
+            InternalRenderDocumentModel(
+                publishedDocumentIdentity(document), slots.groupDisclosures(), oldModel.metadata, slots.hasDisclosures,
+            )
         } else {
             val full = DefaultRenderModelCompiler.compileFullDocument(document, environment)
+            previousSlots = full.slots
             lastUpdate = RenderCompileStats(
                 full.visitedNodes, full.model.blocks.size, document.children.size, true,
             )

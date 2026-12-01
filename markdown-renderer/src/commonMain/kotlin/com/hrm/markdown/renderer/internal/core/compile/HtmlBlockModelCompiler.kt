@@ -3,6 +3,7 @@ package com.hrm.markdown.renderer.internal.core.compile
 import com.hrm.markdown.parser.ast.HtmlBlock
 import com.hrm.markdown.parser.ast.InlineHtml
 import com.hrm.markdown.parser.ast.Node
+import com.hrm.markdown.parser.ast.Table
 import com.hrm.markdown.parser.ast.Text
 import com.hrm.markdown.parser.core.HtmlEntities
 import com.hrm.markdown.parser.html.HtmlFragmentToken
@@ -17,13 +18,21 @@ import com.hrm.markdown.renderer.internal.core.model.BlockQuoteBlockModel
 import com.hrm.markdown.renderer.internal.core.model.BlockTextAlignment
 import com.hrm.markdown.renderer.internal.core.model.CodeBlockModel
 import com.hrm.markdown.renderer.internal.core.model.CodeBlockWidgetModel
+import com.hrm.markdown.renderer.internal.core.model.DefinitionDescriptionBlockModel
+import com.hrm.markdown.renderer.internal.core.model.DefinitionListBlockModel
+import com.hrm.markdown.renderer.internal.core.model.DefinitionTermBlockModel
+import com.hrm.markdown.renderer.internal.core.model.FigureBlockModel
 import com.hrm.markdown.renderer.internal.core.model.HeadingBlockModel
+import com.hrm.markdown.renderer.internal.core.model.HtmlBlockModel
 import com.hrm.markdown.renderer.internal.core.model.HtmlContainerBlockModel
 import com.hrm.markdown.renderer.internal.core.model.HtmlParagraphBlockModel
 import com.hrm.markdown.renderer.internal.core.model.InlineModel
 import com.hrm.markdown.renderer.internal.core.model.InternalRenderBlockModel
 import com.hrm.markdown.renderer.internal.core.model.ListBlockModel
 import com.hrm.markdown.renderer.internal.core.model.ListItemBlockModel
+import com.hrm.markdown.renderer.internal.core.model.TableBlockModel
+import com.hrm.markdown.renderer.internal.core.model.TableCellBlockModel
+import com.hrm.markdown.renderer.internal.core.model.TableRowBlockModel
 import com.hrm.markdown.renderer.internal.core.model.ThematicBreakBlockModel
 
 /** 将受支持的 HtmlBlock fragment 编译为平台无关 RenderModel。 */
@@ -78,7 +87,7 @@ internal object HtmlBlockModelCompiler {
         data object Unsupported : InlineParagraphCompileResult
     }
 
-    fun compile(node: HtmlBlock, identity: RenderIdentity): InternalRenderBlockModel? {
+    fun compile(node: HtmlBlock, identity: RenderIdentity, allowDisclosure: Boolean = false): InternalRenderBlockModel? {
         when (node.htmlType) {
             RAW_HTML_BLOCK_TYPE,
             HTML_COMMENT_TYPE,
@@ -87,6 +96,10 @@ internal object HtmlBlockModelCompiler {
             else -> return null
         }
         val tokens = HtmlFragmentTokenizer.tokenize(node.literal) ?: return null
+        if (allowDisclosure && node.htmlType == COMMONMARK_BLOCK_TAG_TYPE) {
+            val first = tokens.firstOrNull { !it.isDisclosureWhitespace() } as? HtmlFragmentToken.Tag
+            if (first?.tag?.name == "details") return compileDisclosure(node.literal, tokens, first, identity)
+        }
         val tree = buildTree(tokens) ?: return null
         val children = compileFlow(
             nodes = tree,
@@ -94,6 +107,47 @@ internal object HtmlBlockModelCompiler {
             parentIdentity = identity,
         ) ?: return null
         return HtmlContainerBlockModel(identity = identity, children = children)
+    }
+
+    private fun compileDisclosure(
+        source: String,
+        tokens: List<HtmlFragmentToken>,
+        first: HtmlFragmentToken.Tag,
+        identity: RenderIdentity,
+    ): InternalRenderBlockModel? {
+        val start = tokens.indexOfFirst { it === first }
+        val end = tokens.indexOfLast { !it.isDisclosureWhitespace() }
+        if (first.tag.kind == HtmlTagKind.CLOSING) {
+            return if (start == end) HtmlBlockModel(identity, source, disclosureEnd = true) else null
+        }
+        if (first.tag.kind != HtmlTagKind.OPENING || first.tag.attributes.keys.any { it != "open" }) return null
+        val closing = tokens[end] as? HtmlFragmentToken.Tag
+        val complete = closing?.tag?.kind == HtmlTagKind.CLOSING && closing.tag.name == "details"
+        val nodes = buildTree(tokens.subList(start + 1, if (complete) end else tokens.size)) ?: return null
+        val firstChild = nodes.indexOfFirst { !it.isBlankOrHiddenComment() }
+        val summaryElement = (nodes.getOrNull(firstChild) as? FragmentElement)?.takeIf { it.tag.name == "summary" }
+        if (summaryElement?.tag?.attributes?.isNotEmpty() == true) return null
+        val summaryNodes = summaryElement?.children ?: listOf(FragmentText("Details"))
+        val summaryIdentity = derivedIdentity(identity, "html-summary", 0, summaryNodes.sourceRevision())
+        val summary = HtmlParagraphBlockModel(
+            summaryIdentity,
+            compileSafeInline(summaryNodes, summaryIdentity) ?: return null,
+            BlockTextAlignment.INHERIT,
+        )
+        val remainder = if (summaryElement == null) nodes else nodes.subList(firstChild + 1, nodes.size)
+        val initiallyOpen = first.tag.attributes.containsKey("open")
+        if (!complete) {
+            if (remainder.any { !it.isBlankOrHiddenComment() }) return null
+            val opener = HtmlContainerBlockModel(identity, listOf(summary), disclosureOpen = initiallyOpen)
+            return HtmlBlockModel(identity, source, disclosureStart = opener)
+        }
+        val children = compileFlow(remainder, BlockTextAlignment.INHERIT, identity) ?: return null
+        return HtmlContainerBlockModel(identity, (listOf(summary) + children).renderSnapshotList(), initiallyOpen)
+    }
+
+    private fun HtmlFragmentToken.isDisclosureWhitespace(): Boolean = when (this) {
+        is HtmlFragmentToken.Text -> literal.isBlank()
+        is HtmlFragmentToken.Tag -> tag.kind == HtmlTagKind.COMMENT
     }
 
     private fun buildTree(tokens: List<HtmlFragmentToken>): List<FragmentNode>? {
@@ -190,62 +244,42 @@ internal object HtmlBlockModelCompiler {
                     }
                 }
                 is FragmentElement -> {
-                    if (node.isListContainerElement()) {
-                        if (!flushInline()) return null
-                        val identity = derivedIdentity(
-                            parent = parentIdentity,
-                            role = "html-${node.tag.name.orEmpty()}",
-                            index = childIndex++,
-                            contentRevision = node.sourceRevision,
-                        )
-                        result += compileListElement(
-                            element = node,
-                            identity = identity,
-                            inheritedAlignment = inheritedAlignment,
-                        ) ?: return null
-                    } else {
-                        val blockAction = SafeHtmlPolicy.blockAction(node.tag, inheritedAlignment)
-                        if (blockAction == null) {
-                            inlineBuffer += node
-                        } else {
-                            if (!flushInline()) return null
-                            val identity = derivedIdentity(
-                                parent = parentIdentity,
-                                role = "html-${node.tag.name.orEmpty()}",
-                                index = childIndex++,
-                                contentRevision = node.sourceRevision,
-                            )
-                            val compiled = when (blockAction.role) {
-                                SafeBlockHtmlRole.HEADING -> compileHeadingElement(
-                                    element = node,
-                                    action = blockAction,
-                                    identity = identity,
-                                )
-                                SafeBlockHtmlRole.BLOCK_QUOTE -> compileBlockQuoteElement(
-                                    element = node,
-                                    identity = identity,
-                                    inheritedAlignment = blockAction.alignment,
-                                )
-                                SafeBlockHtmlRole.CODE_BLOCK -> compileCodeBlockElement(
-                                    element = node,
-                                    identity = identity,
-                                )
-                                SafeBlockHtmlRole.CONTAINER,
-                                SafeBlockHtmlRole.PARAGRAPH,
-                                SafeBlockHtmlRole.THEMATIC_BREAK -> compileContainerElement(
-                                    element = node,
-                                    action = blockAction,
-                                    identity = identity,
-                                )
-                            } ?: return null
-                            result += compiled
-                        }
+                    val action = SafeHtmlPolicy.blockAction(node.tag, inheritedAlignment)
+                    if (action == null) {
+                        inlineBuffer += node
+                        continue
                     }
+                    if (!flushInline()) return null
+                    val identity = derivedIdentity(parentIdentity, "html-${node.tag.name}", childIndex++, node.sourceRevision)
+                    result += compileBlockElement(node, action, identity) ?: return null
                 }
             }
         }
         if (!flushInline()) return null
         return result.renderSnapshotList()
+    }
+
+    private fun compileBlockElement(
+        element: FragmentElement,
+        action: SafeBlockHtmlAction,
+        identity: RenderIdentity,
+    ): InternalRenderBlockModel? = when (action.role) {
+        SafeBlockHtmlRole.HEADING -> compileHeadingElement(element, action, identity)
+        SafeBlockHtmlRole.BLOCK_QUOTE -> compileBlockQuoteElement(element, identity, action.alignment)
+        SafeBlockHtmlRole.CODE_BLOCK -> compileCodeBlockElement(element, identity)
+        SafeBlockHtmlRole.LIST -> compileListElement(element, identity, action.alignment)
+        SafeBlockHtmlRole.DEFINITION_LIST -> compileDefinitionList(element, identity, action.alignment)
+        SafeBlockHtmlRole.TABLE -> compileTable(element, identity)
+        SafeBlockHtmlRole.FIGURE -> compileFigure(element, identity)
+        SafeBlockHtmlRole.PARAGRAPH -> when (val paragraph = compileInlineParagraph(element.children, action.alignment, identity)) {
+            is InlineParagraphCompileResult.Content -> paragraph.model
+            InlineParagraphCompileResult.Empty -> HtmlContainerBlockModel(identity, emptyList())
+            InlineParagraphCompileResult.Unsupported -> null
+        }
+        SafeBlockHtmlRole.CONTAINER -> compileFlow(element.children, action.alignment, identity)?.let { children ->
+            HtmlContainerBlockModel(identity, children)
+        }
+        SafeBlockHtmlRole.THEMATIC_BREAK -> null
     }
 
     private fun compileListElement(
@@ -322,6 +356,130 @@ internal object HtmlBlockModelCompiler {
         return start.trim().toIntOrNull()
     }
 
+    private fun compileDefinitionList(
+        element: FragmentElement,
+        identity: RenderIdentity,
+        alignment: BlockTextAlignment,
+    ): DefinitionListBlockModel? {
+        val entries = element.children.elementChildren() ?: return null
+        if (entries.firstOrNull()?.tag?.name != "dt" || entries.lastOrNull()?.tag?.name != "dd") return null
+        val items = entries.mapIndexed { index, entry ->
+            if (entry.tag.attributes.isNotEmpty()) return null
+            val entryIdentity = derivedIdentity(identity, "html-${entry.tag.name}", index, entry.sourceRevision)
+            when (entry.tag.name) {
+                "dt" -> DefinitionTermBlockModel(
+                    entryIdentity,
+                    compileSafeInline(entry.children, entryIdentity) ?: return null,
+                )
+                "dd" -> DefinitionDescriptionBlockModel(
+                    entryIdentity,
+                    compileFlow(entry.children, alignment, entryIdentity) ?: return null,
+                )
+                else -> return null
+            }
+        }
+        return DefinitionListBlockModel(identity, items.renderSnapshotList())
+    }
+
+    private fun compileTable(element: FragmentElement, identity: RenderIdentity): TableBlockModel? {
+        val children = element.children.elementChildren() ?: return null
+        val rowGroups = if (children.all { it.tag.name == "tr" }) {
+            listOf(children to false)
+        } else {
+            children.mapIndexed { index, section ->
+                val isHeader = section.tag.name == "thead" && index == 0
+                if ((!isHeader && section.tag.name != "tbody") || section.tag.attributes.isNotEmpty()) return null
+                val rows = section.children.elementChildren()?.takeIf { it.isNotEmpty() } ?: return null
+                rows to isHeader
+            }
+        }
+
+        val rows = mutableListOf<TableRowBlockModel>()
+        for ((group, isHeader) in rowGroups) {
+            for (row in group) {
+                val compiled = compileTableRow(row, identity, rows.size) ?: return null
+                if (isHeader && !compiled.isHeader) return null
+                rows += compiled
+            }
+        }
+        val columnCount = rows.firstOrNull()?.columnCount ?: return null
+        if (rows.any { it.columnCount != columnCount }) return null
+        return TableBlockModel(
+            identity = identity,
+            columnAlignments = List(columnCount) { Table.Alignment.NONE }.renderSnapshotList(),
+            rows = rows.renderSnapshotList(),
+            hasColumnSpans = rows.any { row -> row.cells.any { it.columnSpan > 1 } },
+        )
+    }
+
+    private fun compileTableRow(
+        row: FragmentElement,
+        tableIdentity: RenderIdentity,
+        rowIndex: Int,
+    ): TableRowBlockModel? {
+        if (row.tag.name != "tr" || row.tag.attributes.isNotEmpty()) return null
+        val cells = row.children.elementChildren()?.takeIf { it.isNotEmpty() } ?: return null
+        val identity = derivedIdentity(tableIdentity, "html-tr", rowIndex, row.sourceRevision)
+        val compiled = cells.mapIndexed { index, cell ->
+            val cellTag = cell.tag.name
+            if (cellTag != "th" && cellTag != "td") return null
+            val columnSpan = tableColumnSpan(cell.tag) ?: return null
+            val cellIdentity = derivedIdentity(identity, "html-$cellTag", index, cell.sourceRevision)
+            TableCellBlockModel(
+                identity = cellIdentity,
+                alignment = Table.Alignment.NONE,
+                isHeader = cellTag == "th",
+                inline = compileSafeInline(cell.children, cellIdentity) ?: return null,
+                columnSpan = columnSpan,
+            )
+        }
+        return TableRowBlockModel(identity, compiled.all { it.isHeader }, compiled.renderSnapshotList())
+    }
+
+    private fun tableColumnSpan(tag: HtmlTagToken): Int? {
+        if (tag.attributes.isEmpty()) return 1
+        val span = tag.attributes["colspan"] ?: return null
+        if (tag.attributes.size != 1 || span.any { it !in '0'..'9' }) return null
+        return span.toIntOrNull()?.takeIf { it in 1..1000 }
+    }
+
+    private fun compileFigure(element: FragmentElement, identity: RenderIdentity): FigureBlockModel? {
+        val children = element.children.filterNot { it.isBlankOrHiddenComment() }
+        if (children.size !in 1..2) return null
+        val imageTag = (children.first() as? FragmentStandaloneTag)?.tag ?: return null
+        val image = SafeHtmlPolicy.inlineAction(imageTag) as? SafeInlineHtmlAction.Image ?: return null
+        val caption = if (children.size == 1) {
+            ""
+        } else {
+            val captionElement = children[1] as? FragmentElement ?: return null
+            if (captionElement.tag.name != "figcaption" || captionElement.tag.attributes.isNotEmpty()) return null
+            if (captionElement.children.any { it !is FragmentText && !it.isBlankOrHiddenComment() }) return null
+            InlineAstBuilder().build(captionElement.children).filterIsInstance<Text>().joinToString("") { it.literal }
+        }
+        return FigureBlockModel(
+            identity = identity,
+            imageUrl = image.source,
+            caption = caption,
+            imageWidth = image.width,
+            imageHeight = image.height,
+            attributes = image.attributes.renderSnapshotMap(),
+            imageAltText = image.altText,
+            imageTitle = image.title,
+        )
+    }
+
+    private fun List<FragmentNode>.elementChildren(): List<FragmentElement>? = buildList {
+        for (node in this@elementChildren) {
+            if (node is FragmentElement) add(node) else if (!node.isBlankOrHiddenComment()) return null
+        }
+    }
+
+    private fun FragmentNode.isBlankOrHiddenComment(): Boolean = when (this) {
+        is FragmentText -> source.isBlank()
+        is FragmentStandaloneTag -> isHiddenComment()
+        is FragmentElement -> false
+    }
+
     private fun compileHeadingElement(
         element: FragmentElement,
         action: SafeBlockHtmlAction,
@@ -375,44 +533,12 @@ internal object HtmlBlockModelCompiler {
         )
     }
 
-    private fun compileContainerElement(
-        element: FragmentElement,
-        action: SafeBlockHtmlAction,
-        identity: RenderIdentity,
-    ): InternalRenderBlockModel? {
-        return when (action.role) {
-            SafeBlockHtmlRole.PARAGRAPH -> when (
-                val paragraph = compileInlineParagraph(element.children, action.alignment, identity)
-            ) {
-                is InlineParagraphCompileResult.Content -> paragraph.model
-                InlineParagraphCompileResult.Empty -> HtmlContainerBlockModel(identity, emptyList())
-                InlineParagraphCompileResult.Unsupported -> null
-            }
-            SafeBlockHtmlRole.CONTAINER -> {
-                val children = compileFlow(element.children, action.alignment, identity) ?: return null
-                HtmlContainerBlockModel(identity = identity, children = children)
-            }
-            SafeBlockHtmlRole.HEADING,
-            SafeBlockHtmlRole.BLOCK_QUOTE,
-            SafeBlockHtmlRole.CODE_BLOCK,
-            SafeBlockHtmlRole.THEMATIC_BREAK -> null
-        }
-    }
-
     private fun compileInlineParagraph(
         nodes: List<FragmentNode>,
         alignment: BlockTextAlignment,
         identity: RenderIdentity,
     ): InlineParagraphCompileResult {
-        if (nodes.any { !it.isSupportedInlineFragment() }) {
-            return InlineParagraphCompileResult.Unsupported
-        }
-        val astNodes = InlineAstBuilder().build(nodes)
-        val inline = compileInlineModel(
-            nodes = astNodes,
-            inlineRevision = nodes.sourceRevision(),
-            parentStableId = identity.stableId,
-        )
+        val inline = compileSafeInline(nodes, identity) ?: return InlineParagraphCompileResult.Unsupported
         if (inline.atoms.isEmpty()) return InlineParagraphCompileResult.Empty
         return InlineParagraphCompileResult.Content(
             HtmlParagraphBlockModel(
@@ -420,6 +546,15 @@ internal object HtmlBlockModelCompiler {
                 inline = inline,
                 textAlignment = alignment,
             )
+        )
+    }
+
+    private fun compileSafeInline(nodes: List<FragmentNode>, identity: RenderIdentity): InlineModel? {
+        if (nodes.any { !it.isSupportedInlineFragment() }) return null
+        return compileInlineModel(
+            nodes = InlineAstBuilder().build(nodes),
+            inlineRevision = nodes.sourceRevision(),
+            parentStableId = identity.stableId,
         )
     }
 
@@ -493,8 +628,6 @@ internal object HtmlBlockModelCompiler {
                 children.all { it.isSupportedInlineFragment() }
         }
     }
-
-    private fun FragmentElement.isListContainerElement(): Boolean = tag.name == "ul" || tag.name == "ol"
 
     private fun FragmentStandaloneTag.isHiddenComment(): Boolean =
         SafeHtmlPolicy.inlineAction(tag) == SafeInlineHtmlAction.Hidden

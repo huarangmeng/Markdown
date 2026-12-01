@@ -7,13 +7,19 @@ import com.hrm.markdown.parser.ast.Paragraph
 import com.hrm.markdown.parser.ast.StyledText
 import com.hrm.markdown.parser.ast.TableHead
 import com.hrm.markdown.parser.ast.Text
+import com.hrm.markdown.renderer.MarkdownHtml
 import com.hrm.markdown.renderer.inline.InlinePlaceholderId
+import com.hrm.markdown.renderer.internal.compose.withVisibleDisclosures
 import com.hrm.markdown.renderer.internal.core.model.BlockQuoteBlockModel
 import com.hrm.markdown.renderer.internal.core.model.FallbackContainerBlockModel
 import com.hrm.markdown.renderer.internal.core.model.FallbackLeafBlockModel
 import com.hrm.markdown.renderer.internal.core.model.BlockTextAlignment
 import com.hrm.markdown.renderer.internal.core.model.CodeBlockModel
 import com.hrm.markdown.renderer.internal.core.model.CodeBlockWidgetModel
+import com.hrm.markdown.renderer.internal.core.model.DefinitionDescriptionBlockModel
+import com.hrm.markdown.renderer.internal.core.model.DefinitionListBlockModel
+import com.hrm.markdown.renderer.internal.core.model.DefinitionTermBlockModel
+import com.hrm.markdown.renderer.internal.core.model.FigureBlockModel
 import com.hrm.markdown.renderer.internal.core.model.HeadingBlockModel
 import com.hrm.markdown.renderer.internal.core.model.HtmlBlockModel
 import com.hrm.markdown.renderer.internal.core.model.HtmlContainerBlockModel
@@ -22,13 +28,17 @@ import com.hrm.markdown.renderer.internal.core.model.ImageWidgetModel
 import com.hrm.markdown.renderer.internal.core.model.InlineMathWidgetModel
 import com.hrm.markdown.renderer.internal.core.model.ListBlockModel
 import com.hrm.markdown.renderer.internal.core.model.ParagraphBlockModel
+import com.hrm.markdown.renderer.internal.core.model.TableBlockModel
 import com.hrm.markdown.renderer.internal.core.model.TextAtom
 import com.hrm.markdown.renderer.internal.core.model.ThematicBreakBlockModel
 import com.hrm.markdown.renderer.internal.core.model.WidgetAtom
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class DefaultRenderModelCompilerTest {
@@ -474,10 +484,146 @@ class DefaultRenderModelCompilerTest {
     }
 
     @Test
+    fun should_compile_safe_html_inline_semantics_in_text_and_container_blocks() {
+        val source = "<abbr title=\"Cascading Style Sheets\">CSS</abbr> <small>note</small> " +
+            "<samp>output</samp> <var>x</var> <cite>Book</cite> <dfn>term</dfn>"
+        val inline = compileParagraph("Prefix $source").inline
+        val root = assertIs<HtmlContainerBlockModel>(compileSingleBlock("<aside><nav>$source</nav></aside>"))
+        val aside = assertIs<HtmlContainerBlockModel>(root.children.single())
+        val nav = assertIs<HtmlContainerBlockModel>(aside.children.single())
+        val blockInline = assertIs<HtmlParagraphBlockModel>(nav.children.single()).inline
+        for (model in listOf(inline, blockInline)) {
+            val marks = model.atoms.filterIsInstance<TextAtom>().flatMap { it.marks }
+            assertEquals("Cascading Style Sheets", marks.single { it.kind == "abbreviation" }.payload["fullText"])
+            assertTrue(marks.any { it.kind == "small" })
+            assertTrue(marks.any { it.kind == "sample" })
+            assertEquals(3, marks.count { it.kind == "emphasis" })
+        }
+    }
+
+    @Test
+    fun should_compile_safe_html_table_with_sections_and_inline_cells() {
+        val root = assertIs<HtmlContainerBlockModel>(compileSingleBlock(
+            """
+            <table>
+            <thead><tr><th colspan="2">Name and value</th></tr></thead>
+            <tbody><tr><th><strong>A &amp; B</strong></th><td></td></tr></tbody>
+            </table>
+            """.trimIndent(),
+        ))
+        val table = assertIs<TableBlockModel>(root.children.single())
+        assertEquals(2, table.columnAlignments.size)
+        assertEquals(listOf(true, false), table.rows.map { it.isHeader })
+        assertEquals(2, table.rows[0].cells.single().columnSpan)
+        assertEquals(listOf(true, false), table.rows[1].cells.map { it.isHeader })
+        assertEquals(3, table.rows.flatMap { it.cells }.map { it.identity.stableId }.toSet().size)
+        val value = assertIs<TextAtom>(table.rows[1].cells[0].inline.atoms.single())
+        assertEquals("A & B", value.text)
+        assertEquals("strong", value.marks.single().kind)
+        assertTrue(table.rows[1].cells[1].inline.atoms.isEmpty())
+    }
+
+    @Test
+    fun should_compile_safe_html_definition_list_with_nested_blocks() {
+        val root = assertIs<HtmlContainerBlockModel>(compileSingleBlock(
+            "<dl><dt><em>Term</em></dt><dd><p>Description</p><ul><li>Nested</li></ul></dd></dl>",
+        ))
+        val list = assertIs<DefinitionListBlockModel>(root.children.single())
+        val term = assertIs<DefinitionTermBlockModel>(list.items.first())
+        val description = assertIs<DefinitionDescriptionBlockModel>(list.items.last())
+        assertEquals("emphasis", assertIs<TextAtom>(term.inline.atoms.single()).marks.single().kind)
+        assertIs<HtmlParagraphBlockModel>(description.children.first())
+        assertIs<ListBlockModel>(description.children.last())
+    }
+
+    @Test
+    fun should_keep_safe_html_figure_caption_separate_from_image_metadata() {
+        val root = assertIs<HtmlContainerBlockModel>(compileSingleBlock(
+            "<figure><img src=\"example.png\" alt=\"Image alternative\" width=\"80px\" height=\"40\">" +
+                "<figcaption> A &amp; <!-- hidden --> B </figcaption></figure>",
+        ))
+        val figure = assertIs<FigureBlockModel>(root.children.single())
+        assertEquals("example.png", figure.imageUrl)
+        assertEquals("A & B", figure.caption)
+        assertEquals("Image alternative", figure.imageAltText)
+        assertEquals(null, figure.imageTitle)
+        assertEquals(80, figure.imageWidth)
+        assertEquals(40, figure.imageHeight)
+    }
+
+    @Test
+    fun should_group_markdown_body_with_html_disclosure_without_changing_html_export() {
+        val source = """
+            <details>
+            <summary><strong>Summary</strong></summary>
+
+            **Markdown body**
+
+            </details>
+
+            Tail
+        """.trimIndent()
+        val document = DefaultRenderModelCompiler.compile(MarkdownParser().parse(source), RenderCompileEnvironment())
+        val disclosure = assertIs<HtmlContainerBlockModel>(document.blocks.first())
+        assertEquals(false, disclosure.disclosureOpen)
+        assertEquals(2, document.blocks.size)
+        val summary = assertIs<HtmlParagraphBlockModel>(disclosure.children.first())
+        assertEquals("strong", assertIs<TextAtom>(summary.inline.atoms.single()).marks.single().kind)
+        assertIs<ParagraphBlockModel>(disclosure.children.last())
+        val collapsed = document.withVisibleDisclosures(emptyMap())
+        assertEquals(listOf(summary), assertIs<HtmlContainerBlockModel>(collapsed.blocks.first()).children)
+        assertSame(document.blocks.last(), collapsed.blocks.last())
+        val exported = MarkdownHtml.render(source)
+        assertContains(exported, "<summary><strong>Summary</strong></summary>")
+        assertContains(exported, "<p><strong>Markdown body</strong></p>")
+    }
+
+    @Test
+    fun should_group_a_streamed_disclosure_only_after_its_closing_tag_arrives() {
+        val parser = MarkdownParser().apply { beginStream() }
+        val session = RenderCompileSession()
+        val environment = RenderCompileEnvironment()
+        val before = session.compile(parser.append("Stable\n\n<details><summary>Summary</summary>\n\nBody\n\n"), environment)
+        assertFalse(before.hasDisclosures)
+        assertIs<HtmlBlockModel>(before.blocks[1])
+        assertIs<ParagraphBlockModel>(before.blocks[2])
+
+        val after = session.compile(parser.append("</details>\n\n"), environment)
+        assertFalse(session.lastUpdate.coldRebuild)
+        assertSame(before.blocks.first(), after.blocks.first())
+        val disclosure = assertIs<HtmlContainerBlockModel>(after.blocks[1])
+        assertEquals(before.blocks[1].identity.stableId, disclosure.identity.stableId)
+        assertEquals(2, disclosure.children.size)
+        assertEquals(2, after.blocks.size)
+    }
+
+    @Test
+    fun should_compile_open_html_disclosure_with_safe_html_body() {
+        val disclosure = assertIs<HtmlContainerBlockModel>(compileSingleBlock(
+            "<details open><summary>Summary</summary><p>Body</p></details>",
+        ))
+        assertEquals(true, disclosure.disclosureOpen)
+        assertEquals(2, disclosure.children.size)
+    }
+
+    @Test
     fun should_keep_raw_html_block_when_fragment_is_malformed_or_unsupported() {
         val inputs = listOf(
             "<div><strong>broken</div>",
-            "<table><tr><td>unsupported</td></tr></table>",
+            "<table><tr><td rowspan=\"2\">vertical merge</td></tr></table>",
+            "<table><tr><td colspan=\"0\">invalid column span</td></tr></table>",
+            "<table><tr><td colspan=\"1001\">column span exceeds HTML limit</td></tr></table>",
+            "<table><tr><td>one</td></tr><tr><td>two</td><td>three</td></tr></table>",
+            "<div><p>safe</p><table><tr><td><div>unsupported cell content</div></td></tr></table></div>",
+            "<aside><abbr title=\"Title\" onclick=\"alert(1)\">unsafe</abbr></aside>",
+            "<details open onclick=\"alert(1)\"><summary>Unsafe</summary><p>Body</p></details>",
+            "<details><summary>Summary</summary><form>Unsupported</form></details>",
+            "<dl><dd>Description without a term</dd></dl>",
+            "<dl><dt>Term</dt><dd onclick=\"alert(1)\">unsafe</dd></dl>",
+            "<figure><img src=\"javascript:alert(1)\"><figcaption>unsafe</figcaption></figure>",
+            "<figure><img src=\"a.png\"><img src=\"b.png\"></figure>",
+            "<figure><figcaption>Above the image</figcaption><img src=\"a.png\"></figure>",
+            "<figure><img src=\"a.png\"><figcaption><strong>rich caption</strong></figcaption></figure>",
             "<custom>\nunknown type 7 block\n</custom>",
             "<div style=\"color:red\">unsupported block CSS</div>",
             "<div onclick=\"alert(1)\">unsupported block attribute</div>",

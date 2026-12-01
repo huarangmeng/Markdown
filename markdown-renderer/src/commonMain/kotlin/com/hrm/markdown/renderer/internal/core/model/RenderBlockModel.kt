@@ -80,19 +80,32 @@ data class TableBlockModel(
     override val identity: RenderIdentity,
     val columnAlignments: List<Table.Alignment>,
     val rows: List<TableRowBlockModel>,
+    internal val hasColumnSpans: Boolean = false,
 ) : InternalRenderBlockModel
 
 data class TableRowBlockModel(
     val identity: RenderIdentity,
     val isHeader: Boolean,
     val cells: List<TableCellBlockModel>,
-)
+) {
+    internal val columnCount: Int get() = cells.sumOf { it.columnSpan }
+
+    internal inline fun forEachGridCell(columnCount: Int, visit: (Int, TableCellBlockModel?) -> Unit) {
+        var column = 0
+        for (cell in cells) {
+            visit(column, cell)
+            column += cell.columnSpan
+        }
+        while (column < columnCount) visit(column++, null)
+    }
+}
 
 data class TableCellBlockModel(
     val identity: RenderIdentity,
     val alignment: Table.Alignment,
     val isHeader: Boolean,
     val inline: InlineModel,
+    val columnSpan: Int = 1,
 )
 
 data class AdmonitionBlockModel(
@@ -105,11 +118,15 @@ data class AdmonitionBlockModel(
 data class HtmlBlockModel(
     override val identity: RenderIdentity,
     val html: String,
+    internal val disclosureStart: HtmlContainerBlockModel? = null,
+    internal val disclosureEnd: Boolean = false,
 ) : InternalRenderBlockModel
 
 data class HtmlContainerBlockModel(
     override val identity: RenderIdentity,
     val children: List<InternalRenderBlockModel>,
+    /** Present for a disclosure whose first child is its summary. */
+    internal val disclosureOpen: Boolean? = null,
 ) : InternalRenderBlockModel
 
 data class CustomContainerBlockModel(
@@ -208,6 +225,8 @@ data class FigureBlockModel(
     val imageWidth: Int?,
     val imageHeight: Int?,
     val attributes: Map<String, String>,
+    val imageAltText: String = caption,
+    val imageTitle: String? = caption,
 ) : InternalRenderBlockModel
 
 data class DiagramBlockModel(

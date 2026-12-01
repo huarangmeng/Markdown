@@ -6,6 +6,7 @@ data class InternalRenderDocumentModel(
     val identity: RenderIdentity,
     val blocks: List<InternalRenderBlockModel>,
     val metadata: InternalRenderDocumentMetadata = InternalRenderDocumentMetadata(),
+    internal val hasDisclosures: Boolean = false,
 )
 
 data class InternalRenderDocumentMetadata(

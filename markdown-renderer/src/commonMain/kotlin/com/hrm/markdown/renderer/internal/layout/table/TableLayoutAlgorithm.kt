@@ -3,6 +3,49 @@ package com.hrm.markdown.renderer.internal.layout.table
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
+internal class TableColumnWidthConstraints(columnCount: Int, initialWidth: Float = 0f) {
+    private val minWidths = MutableList(columnCount) { initialWidth }
+    private val maxWidths = MutableList(columnCount) { initialWidth }
+    private val spanningCells = mutableListOf<SpanningCell>()
+
+    fun include(column: Int, columnSpan: Int, minWidth: Float, maxWidth: Float) {
+        if (columnSpan == 1) {
+            minWidths[column] = maxOf(minWidths[column], minWidth)
+            maxWidths[column] = maxOf(maxWidths[column], maxWidth)
+        } else {
+            spanningCells += SpanningCell(column, columnSpan, minWidth, maxWidth)
+        }
+    }
+
+    fun resolve(availableWidth: Float?): List<Float> {
+        // Establish single-column widths first, then distribute any remaining spanning requirements.
+        for (cell in spanningCells.sortedBy { it.span }) {
+            minWidths.expandColumns(cell.column, cell.span, cell.minWidth)
+            for (column in cell.column until cell.column + cell.span) {
+                maxWidths[column] = maxOf(maxWidths[column], minWidths[column])
+            }
+            maxWidths.expandColumns(cell.column, cell.span, cell.maxWidth)
+        }
+        return computeAutoTableColumnWidths(minWidths, maxWidths, availableWidth)
+    }
+
+    private data class SpanningCell(val column: Int, val span: Int, val minWidth: Float, val maxWidth: Float)
+}
+
+internal fun List<Float>.tableCellWidth(column: Int, span: Int): Float {
+    if (span == 1) return this[column]
+    var width = 0f
+    for (index in column until column + span) width += this[index]
+    return width
+}
+
+private fun MutableList<Float>.expandColumns(column: Int, span: Int, targetWidth: Float) {
+    val deficit = targetWidth - tableCellWidth(column, span)
+    if (deficit <= 0f) return
+    val extra = deficit / span
+    for (index in column until column + span) this[index] += extra
+}
+
 internal fun computeAutoTableColumnWidths(
     minContentWidths: List<Float>,
     maxContentWidths: List<Float>,
@@ -75,6 +118,19 @@ internal fun computeTableRowHeights(
         }
         rowHeight
     }
+}
+
+internal fun computeTableRowHeights(
+    cellHeights: IntArray,
+    cellRows: IntArray,
+    rowCount: Int,
+): IntArray {
+    val heights = IntArray(rowCount)
+    for (index in cellHeights.indices) {
+        val row = cellRows[index]
+        heights[row] = maxOf(heights[row], cellHeights[index])
+    }
+    return heights
 }
 
 /** Rounds precomputed layout dimensions while preserving their rounded total. */

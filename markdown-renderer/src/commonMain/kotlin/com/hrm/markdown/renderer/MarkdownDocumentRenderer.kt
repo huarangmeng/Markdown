@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -25,6 +26,8 @@ import com.hrm.markdown.renderer.internal.MarkdownEngineHost
 import com.hrm.markdown.renderer.internal.MarkdownInteractionController
 import com.hrm.markdown.renderer.internal.RendererFacadeState
 import com.hrm.markdown.renderer.internal.compose.ComposeRenderEnvironment
+import com.hrm.markdown.renderer.internal.compose.LocalDisclosureToggle
+import com.hrm.markdown.renderer.internal.compose.withVisibleDisclosures
 import com.hrm.markdown.renderer.internal.layout.engine.EagerMarkdownLayoutSource
 import com.hrm.markdown.renderer.internal.selection.LocalMarkdownSelectionController
 import com.hrm.markdown.renderer.internal.selection.SelectionHandlesHost
@@ -95,7 +98,7 @@ internal fun MarkdownDocumentRenderer(
             )
         }
         val compileEnvironment = facadeState.toCompileEnvironment()
-        val internalRenderDocument = remember(
+        val compiledRenderDocument = remember(
             engineHost,
             document,
             publication.lineageId,
@@ -106,6 +109,18 @@ internal fun MarkdownDocumentRenderer(
                 document = document,
                 facadeState = facadeState,
             )
+        }
+        val disclosureExpansion = if (compiledRenderDocument.hasDisclosures) {
+            remember(publication.lineageId) { mutableStateMapOf<Long, Boolean>() }
+        } else null
+        val disclosureToggle: ((Long, Boolean) -> Unit)? = disclosureExpansion?.let { expansion ->
+            remember(expansion) { { id: Long, open: Boolean -> expansion[id] = open } }
+        }
+        val internalRenderDocument = if (disclosureExpansion == null) {
+            compiledRenderDocument
+        } else {
+            val snapshot = disclosureExpansion.toMap()
+            remember(compiledRenderDocument, snapshot) { compiledRenderDocument.withVisibleDisclosures(snapshot) }
         }
         val layoutRenderDocument = resolveInlineEndMarkers(internalRenderDocument, interactions.inlineDecoration)
         SideEffect { interactionController.update(internalRenderDocument, interactions) }
@@ -217,6 +232,7 @@ internal fun MarkdownDocumentRenderer(
                     LocalMarkdownComponents provides components,
                     LocalMarkdownSourceMap provides sourceMap,
                     LocalMarkdownWidgetRenderers provides widgetRenderers,
+                    LocalDisclosureToggle provides disclosureToggle,
                 ) {
                     ProvideRendererContext(
                         document = document,
