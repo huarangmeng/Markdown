@@ -2,6 +2,7 @@ package com.hrm.markdown.renderer
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +13,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.hrm.latex.renderer.measure.rememberLatexMeasurer
 import com.hrm.latex.renderer.model.LatexConfig
@@ -22,6 +25,8 @@ import com.hrm.markdown.renderer.internal.MarkdownEngineHost
 import com.hrm.markdown.renderer.internal.RendererFacadeState
 import com.hrm.markdown.renderer.internal.layout.model.LayoutInlineBlockModel
 import com.hrm.markdown.renderer.internal.layout.model.LayoutWidgetBlockModel
+import com.hrm.markdown.renderer.internal.layout.model.LayoutWidgetRun
+import com.hrm.markdown.renderer.internal.selection.buildSelectionIndex
 import com.hrm.markdown.runtime.MarkdownDirectiveRegistry
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -47,6 +52,65 @@ class MarkdownLatexConfigTest {
             val overrideSize = assertNotNull(overrideMeasurer.measure(formula))
             assertEquals(overrideSize, measurer.measure(formula, overrideConfig))
             assertNotEquals(size.widthPx, overrideSize.widthPx)
+        }
+        waitForIdle()
+    }
+
+    @Test
+    fun should_align_default_inline_formulas_to_their_measured_baseline() = runComposeUiTest {
+        setContent {
+            for (fontScale in listOf(1f, 1.5f)) {
+                CompositionLocalProvider(LocalDensity provides Density(2f, fontScale)) {
+                    val config = LatexConfig(fontSize = 18.sp, fontFamilies = systemLatexFontFamilies())
+                    val math = rememberMarkdownWidgetRenderers(config)
+                    val measurer = rememberLatexMeasurer(config)
+                    val density = LocalDensity.current
+                    val textMeasurer = rememberTextMeasurer()
+                    val theme = ResolvedMarkdownStyle()
+                    val facade = RendererFacadeState(theme, MarkdownRenderOptions(latexConfig = config), MarkdownDirectiveRegistry.Empty, false)
+                    val host = remember { MarkdownEngineHost() }
+                    val diagrams = remember { DiagramHostRegistry() }
+                    val cases = listOf(
+                        "Ag \$a\$ pq" to listOf("a"),
+                        "Ag \$\\frac{1}{x_i}\$ pq" to listOf("\\frac{1}{x_i}"),
+                        "Ag \$\\text{Ag中g}\$ pq" to listOf("\\text{Ag中g}"),
+                        "前**Ag** \$x_1\$ 后 \$y^2\$ 尾" to listOf("x_1", "y^2"),
+                    )
+                    for ((source, expressions) in cases) {
+                        val compiled = host.compile(MarkdownParser().parse(source), facade)
+                        val selectionText = buildSelectionIndex(compiled.blocks).entries.single().text
+                        assertEquals(source.replace("**", "").replace("$", ""), selectionText)
+                        for (width in listOf(160f, 640f)) {
+                            val layout = host.layoutSession(
+                                compiled, facade, width, density = density, textMeasurer = textMeasurer,
+                                widgetRenderers = math, diagramHostRegistry = diagrams, layoutDirection = LayoutDirection.Ltr,
+                            )
+                            val block = layout.blockAt(0) as LayoutInlineBlockModel
+                            if (width == 160f && expressions.size > 1) {
+                                assertTrue(block.lines.size > 1, "Expected the mixed paragraph to wrap at font scale $fontScale")
+                            }
+                            var index = 0
+                            for (line in block.lines) {
+                                for (run in line.runs.filterIsInstance<LayoutWidgetRun>()) {
+                                    val expression = expressions[index++]
+                                    val measured = assertNotNull(measurer.measure(expression))
+                                    val payload = block.inlinePayloads.values.single { it.alternateText == expression }
+                                    assertEquals(measured.baselinePx, assertNotNull(payload.placeholder.baselinePx), 0.01f)
+                                    assertEquals(line.baseline, run.frame.top + measured.baselinePx, 0.01f)
+                                    assertTrue(run.frame.top >= line.frame.top - 0.01f)
+                                    assertTrue(run.frame.top + run.frame.height <= line.frame.top + line.frame.height + 0.01f)
+                                    assertEquals(expression, run.alternateText)
+                                    assertEquals(
+                                        run.alternateText,
+                                        selectionText.substring(assertNotNull(run.sourceStart), assertNotNull(run.sourceEnd)),
+                                    )
+                                }
+                            }
+                            assertEquals(expressions.size, index)
+                        }
+                    }
+                }
+            }
         }
         waitForIdle()
     }
@@ -137,7 +201,7 @@ class MarkdownLatexConfigTest {
 
     @Test
     fun should_apply_full_config_to_inline_and_block_layout_after_config_changes() = runComposeUiTest {
-        val formula = "\\frac{a+b}{x^2}"
+        val formula = "\\text{WWWWiiii} + \\frac{a+b}{x^2}"
         val fonts = systemLatexFontFamilies().copy(main = FontFamily.Monospace)
         val initialConfig = LatexConfig(
             fontSize = 24.sp,
@@ -147,7 +211,8 @@ class MarkdownLatexConfigTest {
             enableLayoutCache = true,
             onHyperlinkClick = {},
         )
-        var updateConfig: (() -> Unit)? = null
+        var updateConfig: ((LatexConfig) -> Unit)? = null
+        var inlineWidth = 0f
         var inlineHeight = 0f
         var blockHeight = 0f
 
@@ -160,7 +225,7 @@ class MarkdownLatexConfigTest {
             val measurer = rememberLatexMeasurer(requestedConfig)
             val textMeasurer = rememberTextMeasurer()
             val host = remember { MarkdownEngineHost() }
-            val document = remember { MarkdownParser().parse("\$$formula\$\n\n\$\$\n$formula\n\$\$") }
+            val document = remember { MarkdownParser().parse("Ag \$$formula\$ pq\n\n\$\$\n$formula\n\$\$") }
             val facade = RendererFacadeState(
                 theme, config, MarkdownDirectiveRegistry.Empty, false,
             )
@@ -174,25 +239,39 @@ class MarkdownLatexConfigTest {
                 diagramHostRegistry = remember { DiagramHostRegistry() },
             )
             val dimensions = assertNotNull(measurer.measure(formula, requestedConfig))
-            val inline = (layout.blocks[0] as LayoutInlineBlockModel).inlinePayloads.values.single()
+            val inline = layout.blocks[0] as LayoutInlineBlockModel
+            val placeholder = inline.inlinePayloads.values.single().placeholder
+            val line = inline.lines.single { it.runs.any { run -> run is LayoutWidgetRun } }
+            val widget = line.runs.filterIsInstance<LayoutWidgetRun>().single()
             val block = layout.blocks[1] as LayoutWidgetBlockModel
             val padding = with(density) { theme.layout.blockPadding.toPx() }
-            assertEquals(dimensions.widthPx, inline.placeholder.widthPx, 0.01f)
-            assertEquals(dimensions.heightPx, inline.placeholder.heightPx, 0.01f)
+            assertEquals(dimensions.widthPx, placeholder.widthPx, 0.01f)
+            assertEquals(dimensions.heightPx, placeholder.heightPx, 0.01f)
+            assertEquals(dimensions.baselinePx, assertNotNull(placeholder.baselinePx), 0.01f)
+            assertEquals(line.baseline, widget.frame.top + dimensions.baselinePx, 0.01f)
+            assertEquals(dimensions.widthPx, assertNotNull(block.measurement.prepared).widthPx, 0.01f)
             assertEquals(dimensions.heightPx + 2 * padding, block.measurement.heightPx, 0.01f)
             SideEffect {
-                inlineHeight = inline.placeholder.heightPx
+                inlineWidth = placeholder.widthPx
+                inlineHeight = placeholder.heightPx
                 blockHeight = block.measurement.heightPx
-                updateConfig = { requestedConfig = requestedConfig.copy(fontSize = 36.sp) }
+                updateConfig = { requestedConfig = it }
             }
         }
 
         waitForIdle()
         val previousInlineHeight = inlineHeight
         val previousBlockHeight = blockHeight
-        runOnIdle { assertNotNull(updateConfig).invoke() }
+        val largerConfig = initialConfig.copy(fontSize = 36.sp)
+        runOnIdle { assertNotNull(updateConfig).invoke(largerConfig) }
         waitForIdle()
         assertTrue(inlineHeight > previousInlineHeight)
         assertTrue(blockHeight > previousBlockHeight)
+
+        val previousInlineWidth = inlineWidth
+        val serifConfig = largerConfig.copy(fontFamilies = fonts.copy(main = FontFamily.Serif))
+        runOnIdle { assertNotNull(updateConfig).invoke(serifConfig) }
+        waitForIdle()
+        assertNotEquals(previousInlineWidth, inlineWidth)
     }
 }

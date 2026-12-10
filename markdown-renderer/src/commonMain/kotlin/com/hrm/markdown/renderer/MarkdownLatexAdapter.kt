@@ -76,9 +76,10 @@ internal fun prepareLatex(
         }
     } else {
         measurer.inlineContent(latex)?.let { inline ->
-            val widthPx = with(request.density) { inline.placeholder.width.toPx() }
-            val heightPx = with(request.density) { inline.placeholder.height.toPx() }
-            PreparedWidget(widthPx, heightPx) { inline.children(request.expression) }
+            val dimensions = measurer.measure(latex) ?: return@WidgetPreparation null
+            PreparedWidget(dimensions.widthPx, dimensions.heightPx, dimensions.baselinePx) {
+                inline.children(request.expression)
+            }
         }
     }
 }
