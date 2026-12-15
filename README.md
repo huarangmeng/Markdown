@@ -124,7 +124,7 @@ That's it — **3 lines** to render beautiful Markdown across all platforms.
 
 ### LaTeX configuration
 
-Pass the native `LatexConfig` directly. Inline and block formulas share its fonts, theme, callbacks, and measurements.
+Pass the native `LatexConfig` directly. Inline and block formulas share its fonts, theme, callbacks, and measurements. Default inline formulas align their measured baseline with the surrounding text; tall formulas expand the line's ascent and descent without discarding formula padding.
 
 ```kotlin
 import com.hrm.latex.renderer.model.LatexConfig

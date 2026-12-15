@@ -124,7 +124,7 @@ fun MyScreen() {
 
 ### LaTeX 配置
 
-直接传入原生 `LatexConfig`。行内和块级公式共享字体、主题、回调与测量配置。
+直接传入原生 `LatexConfig`。行内和块级公式共享字体、主题、回调与测量配置。默认行内公式按实测基线与周围文字对齐；较高的公式会扩展该行的上升部和下降部，不丢弃公式自身的留白。
 
 ```kotlin
 import com.hrm.latex.renderer.model.LatexConfig

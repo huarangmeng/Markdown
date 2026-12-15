@@ -289,7 +289,15 @@ internal val mathPreviewGroups = listOf(
                 title = "独立 LaTeX 配置（KaTeX 字体）",
                 content = {
                     Markdown(
-                        markdown = "行内字体：\$\\mathbb{R} + \\mathcal{F} + \\mathfrak{g}\$。\n\n\$\$\n\\left(\\frac{1}{\\sqrt{x}}\\right) + \\sum_{i=1}^{n} x_i\n\$\$",
+                        markdown = """
+                            Ag R + F + g pq（纯文本）
+
+                            Ag ${'$'}\mathbb{R} + \mathcal{F} + \mathfrak{g}${'$'} pq（KaTeX）
+
+                            $$
+                            \left(\frac{1}{\sqrt{x}}\right) + \sum_{i=1}^{n} x_i
+                            $$
+                        """.trimIndent(),
                         colors = MarkdownDefaults.lightColors(),
                         latexConfig = LatexConfig(
                                 fontSize = 24.sp,
@@ -306,7 +314,7 @@ internal val mathPreviewGroups = listOf(
                 id = "inline_basic",
                 title = "基础行内公式",
                 content = {
-                    Markdown(markdown = "质能方程 \$E = mc^2\$ 是物理学中最著名的公式之一。")
+                    Markdown(markdown = "Ag a pq（纯文本）\n\nAg \$a\$ pq（行内公式）")
                 }
             ),
             PreviewItem(
@@ -314,7 +322,7 @@ internal val mathPreviewGroups = listOf(
                 title = "多个行内公式",
                 content = {
                     Markdown(
-                        markdown = "全量解析复杂度：\$O(n)\$，其中 \$n\$ 为文档总字符数。流式增量解析复杂度：\$O(k)\$，其中 \$k\$ 为尾部脏区域大小。",
+                        markdown = "**Full** 全量解析：\$O(n)\$，\$n\$ 为总字符数；**Streaming** 增量解析：\$O(k)\$，\$k\$ 为尾部变更字符数。",
                     )
                 }
             ),
@@ -349,7 +357,11 @@ ${'$'}${'$'}
                 title = "高行内公式行高",
                 content = {
                     Markdown(
-                        markdown = "这是一段带高行内公式的文本：\$\\frac{1}{\\sqrt{1+x^2}} + \\sum_{i=1}^{n} x_i^2\$，修复后该行应自动增高，避免与上下文本重叠。第二行的内容用于检测行高",
+                        markdown = """
+                            Ag pq（上一行）\
+                            Ag ${'$'}\frac{1}{\sqrt{1+x^2}} + \sum_{i=1}^{n} x_i^2${'$'} pq\
+                            Ag pq（下一行）
+                        """.trimIndent(),
                     )
                 }
             ),
